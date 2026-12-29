@@ -34,7 +34,8 @@ async function optionsFetch(cfg, url) {
     throw new Error('Could not reach the option data provider.');
   }
   if (res.status === 401 || res.status === 403) throw new Error('The option data provider rejected your key.');
-  if (res.status === 402 || res.status === 429) throw new Error('Your option data plan has hit its limit for now.');
+  if (res.status === 402) throw Object.assign(new Error('Your option data plan does not include this request.'), { status: 402 });
+  if (res.status === 429) throw Object.assign(new Error('Your option data plan has used up its requests for now.'), { status: 429 });
   if (res.status === 404 || res.status === 204) return null; // nothing to return
   if (!res.ok) throw new Error(`The option data provider returned an error (${res.status}).`);
   return res.json();

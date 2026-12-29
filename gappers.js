@@ -195,7 +195,10 @@ const gappersPage = (() => {
       progress(`Updated ${clock(nowEt())} ET`);
     } catch (e) {
       const known = { BAD_KEY: 'Finnhub rejected your key.', RATE_LIMIT: 'Finnhub’s limit was reached. Wait a minute and scan again.' };
-      const refused = /hit its limit/.test(e.message) && 'MarketData.app refused the scan. Either today’s credits are used up, or your plan does not include it (the free plan does not).';
+      const refused = {
+        402: 'Your MarketData.app plan does not include this scan. Free plans and free trials cannot use it. It works once a paid plan is active.',
+        429: 'Your MarketData.app credits are used up for today. They reset at 9:30 AM ET.',
+      }[e.status];
       message(known[e.message] || refused || e.message.replace('option data provider', 'market data provider'));
       progress('Stopped');
     } finally {
