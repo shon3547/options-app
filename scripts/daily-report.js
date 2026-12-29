@@ -4,6 +4,9 @@
 //   --send                                also emails it (needs GMAIL_USER, GMAIL_APP_PASSWORD)
 //   --force                               runs even if the market did not trade today
 //
+// Also writes history/SYMBOL.json for every ticker the app lists. The workflow publishes
+// those on the "data" branch, where the app reads them for its indicators and charts.
+//
 // REPORT_TO is optional (defaults to GMAIL_USER).
 // FINNHUB_API_KEY is optional and adds earnings dates and headlines.
 process.env.TZ = 'America/New_York'; // expirations are worked out in market time
@@ -20,6 +23,8 @@ const SEND = process.argv.includes('--send');
 const FORCE = process.argv.includes('--force');
 const FINNHUB_KEY = process.env.FINNHUB_API_KEY;
 const OUT = 'volatility-desk-report.html';
+const HISTORY_DIR = 'history';
+const HISTORY_BARS = 300; // enough for the 200-day average and one-year volatility rank
 const DAY = 86400000;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const etDate = (d) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -43,13 +48,14 @@ function parseHistory(r) {
   const k = r.indicators.quote[0], m = r.meta;
   const tradeDate = etDate(new Date(m.regularMarketTime * 1000));
   const past = r.timestamp
-    .map((t, i) => ({ date: etDate(new Date(t * 1000)), h: k.high[i], l: k.low[i], c: k.close[i] }))
-    .filter(b => b.date < tradeDate && b.c != null && b.h != null && b.l != null);
+    .map((t, i) => ({ date: etDate(new Date(t * 1000)), o: k.open[i], h: k.high[i], l: k.low[i], c: k.close[i], v: k.volume[i] }))
+    .filter(b => b.c != null && b.h != null && b.l != null);
+  const today = past.length && past[past.length - 1].date === tradeDate ? past.pop() : null;
   const c = m.regularMarketPrice, h = m.regularMarketDayHigh, l = m.regularMarketDayLow;
   const pc = past[past.length - 1].c;
   return {
     tradeDate,
-    bars: [...past, { date: tradeDate, h, l, c }],
+    bars: [...past, { date: tradeDate, o: today ? today.o : pc, h, l, c, v: m.regularMarketVolume }],
     quote: { c, d: c - pc, dp: ((c - pc) / pc) * 100, h, l, pc },
   };
 }
@@ -91,23 +97,40 @@ function analyze(symbol, { bars, quote }) {
   };
 }
 
+// [[date, open, high, low, close, volume], ...], oldest first
+function saveHistory(histories) {
+  const round = (n) => Math.round((n || 0) * 1e4) / 1e4;
+  fs.mkdirSync(HISTORY_DIR, { recursive: true });
+  for (const [symbol, { bars }] of Object.entries(histories)) {
+    const rows = bars.slice(-HISTORY_BARS).map(b => [b.date, round(b.o || b.c), round(b.h), round(b.l), round(b.c), b.v || 0]);
+    fs.writeFileSync(path.join(HISTORY_DIR, `${symbol}.json`), JSON.stringify(rows));
+  }
+  console.log(`Saved price history for ${Object.keys(histories).length} tickers.`);
+}
+
 async function collect() {
   const histories = { SPY: await getHistory('SPY') };
   if (histories.SPY.tradeDate !== etDate(new Date()) && !FORCE) return null;
 
   const universe = [...new Set([...UNIVERSES.megacap, ...OOTD_UNIVERSE])];
   const outlookSymbols = OUTLOOK_SECTIONS.flatMap(s => s.symbols);
+  const inReport = new Set([...outlookSymbols, ...universe]);
+  const queue = [...new Set([...inReport, ...Object.values(UNIVERSES).flat()])].filter(s => !histories[s]);
   const missing = [];
-  for (const symbol of new Set([...outlookSymbols, ...universe])) {
-    if (histories[symbol]) continue;
-    try {
-      histories[symbol] = await getHistory(symbol);
-    } catch (e) {
-      missing.push(symbol);
-      console.warn(`${symbol}: ${e.message}`);
+  // Three at a time, with a pause, to stay polite to Yahoo.
+  await Promise.all([1, 2, 3].map(async () => {
+    while (queue.length) {
+      const symbol = queue.shift();
+      try {
+        histories[symbol] = await getHistory(symbol);
+      } catch (e) {
+        if (inReport.has(symbol)) missing.push(symbol);
+        console.warn(`${symbol}: ${e.message}`);
+      }
+      await sleep(250);
     }
-    await sleep(250);
-  }
+  }));
+  saveHistory(histories);
 
   const outlook = {};
   for (const s of outlookSymbols) {
@@ -148,9 +171,6 @@ async function send(data, report) {
 }
 
 async function main() {
-  if (SEND && !(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)) {
-    throw new Error('Set GMAIL_USER and GMAIL_APP_PASSWORD to send the report.');
-  }
   const data = await collect();
   if (!data) {
     console.log('The market did not trade today, so there is no report.');
@@ -160,6 +180,9 @@ async function main() {
   fs.writeFileSync(OUT, report);
   console.log(`Wrote ${OUT}: ${data.tickers.length} tickers, ${Math.round(report.length / 1024)} KB`);
   if (SEND) {
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+      throw new Error('Not emailed: set GMAIL_USER and GMAIL_APP_PASSWORD to send the report.');
+    }
     await send(data, report);
     console.log('Email sent.');
   }

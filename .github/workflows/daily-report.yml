@@ -5,9 +5,16 @@ on:
     # 21:30 UTC, after the US close all year (4:30pm ET in winter, 5:30pm in summer)
     - cron: '30 21 * * 1-5'
   workflow_dispatch:
+    inputs:
+      send:
+        description: Email the report
+        type: boolean
+        default: true
 
 permissions:
-  contents: read
+  contents: write # to publish price history on the data branch
+
+concurrency: daily-report
 
 jobs:
   report:
@@ -15,13 +22,30 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci
-      - run: node scripts/daily-report.js --send ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+      - run: node scripts/daily-report.js ${{ (github.event_name == 'schedule' || inputs.send) && '--send' || '' }} ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
         env:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           REPORT_TO: ${{ secrets.REPORT_TO }}
+      # Runs even if the email failed. Keeps the last good file for any ticker that
+      # failed today, and replaces the branch's single commit so it never grows.
+      - name: Publish price history for the app
+        if: ${{ !cancelled() && hashFiles('history/*.json') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir publish
+          if git fetch --depth 1 origin data; then git archive FETCH_HEAD | tar -x -C publish; fi
+          cp history/*.json publish/
+          cd publish
+          git init -q -b data
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'Update price history'
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data

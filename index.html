@@ -3736,7 +3736,7 @@
 
     <div class="disclosure">
       <strong>Disclosure &amp; Data Sources</strong>
-      Volatility Desk surfaces options strategies, price targets, market outlook, and technical signals generated from real-time market data via the Finnhub API, supplemented with 200-day historical data from Stooq (with public CORS-proxy fallback) for moving average, RSI, IV Rank, and multi-timeframe chart calculations. <strong>Probability of Profit (POP)</strong>, <strong>Greeks</strong> (Delta/Theta/Vega), and the <strong>P&amp;L diagram</strong> on strategy cards are computed from Black-Scholes assumptions (zero rates and dividends) using estimated IV from realized volatility — not broker-quoted IV per contract. They are statistical heuristics, not predictions. <strong>Earnings dates</strong> come from Finnhub's free calendar endpoint and are used to flag IV-elevation windows. <strong>Implied Volatility (IV)</strong> shown is estimated from realized vol; true per-contract IV requires Finnhub's paid options tier or another provider. <strong>Full Option Chain</strong> requires Finnhub's paid tier. <strong>Watchlist</strong> and <strong>Journal</strong> entries are stored locally on this device only — they never leave your browser. The journal does not connect to your broker; it tracks what you manually log. Options trading involves substantial risk of loss and is not suitable for every investor. Nothing on this page is investment advice. Verify all data with your broker before trading.
+      Volatility Desk surfaces options strategies, price targets, market outlook, and technical signals generated from real-time market data via the Finnhub API, supplemented with daily price history from Yahoo Finance, saved after each market close (with Stooq as a fallback for unlisted tickers), for moving average, RSI, IV Rank, and multi-timeframe chart calculations. <strong>Probability of Profit (POP)</strong>, <strong>Greeks</strong> (Delta/Theta/Vega), and the <strong>P&amp;L diagram</strong> on strategy cards are computed from Black-Scholes assumptions (zero rates and dividends) using estimated IV from realized volatility — not broker-quoted IV per contract. They are statistical heuristics, not predictions. <strong>Earnings dates</strong> come from Finnhub's free calendar endpoint and are used to flag IV-elevation windows. <strong>Implied Volatility (IV)</strong> shown is estimated from realized vol; true per-contract IV requires Finnhub's paid options tier or another provider. <strong>Full Option Chain</strong> requires Finnhub's paid tier. <strong>Watchlist</strong> and <strong>Journal</strong> entries are stored locally on this device only — they never leave your browser. The journal does not connect to your broker; it tracks what you manually log. Options trading involves substantial risk of loss and is not suitable for every investor. Nothing on this page is investment advice. Verify all data with your broker before trading.
     </div>
 
   </main>
@@ -3863,6 +3863,12 @@ async function getProfile(symbol) {
 }
 
 async function getCandles(symbol, resolution = 'D', days = 30) {
+  // Finnhub candles need a paid plan, so use the saved daily history when there is some
+  const saved = resolution === 'D' ? await getSavedHistory(symbol) : null;
+  if (saved) {
+    const recent = saved.slice(-days);
+    return { s: 'ok', h: recent.map(b => b.h), l: recent.map(b => b.l), c: recent.map(b => b.c) };
+  }
   const to = Math.floor(Date.now() / 1000);
   const from = to - days * 24 * 60 * 60;
   return finnhubFetch(`/stock/candle?symbol=${encodeURIComponent(symbol)}&resolution=${resolution}&from=${from}&to=${to}`);
@@ -3897,6 +3903,45 @@ async function getEarningsCalendar(symbol) {
 // Stooq returns CSV directly with no CORS restrictions for most browsers.
 // We try-fetch and gracefully degrade if it fails.
 // ====================================================================
+// ===== SAVED HISTORY =====
+// The daily GitHub job publishes daily bars for every listed ticker on the "data" branch.
+// Other tickers fall back to Stooq below, which often blocks automated requests.
+const HISTORY_BASE = 'https://raw.githubusercontent.com/shon3547/options-app/data/';
+const HISTORY_MAX_AGE_DAYS = 7; // older than this and the indicators would mislead
+const savedHistory = new Map();
+
+function getSavedHistory(symbol) {
+  if (!savedHistory.has(symbol)) {
+    savedHistory.set(symbol, (async () => {
+      try {
+        const res = await fetch(`${HISTORY_BASE}${encodeURIComponent(symbol)}.json`);
+        if (!res.ok) return null;
+        const bars = (await res.json()).map(([dateStr, o, h, l, c, v]) =>
+          ({ t: Date.parse(`${dateStr}T16:00:00Z`) / 1000, dateStr, o, h, l, c, v }));
+        const ageDays = (Date.now() / 1000 - bars[bars.length - 1].t) / 86400;
+        return ageDays <= HISTORY_MAX_AGE_DAYS ? bars : null;
+      } catch {
+        savedHistory.delete(symbol); // network trouble: try again next time
+        return null;
+      }
+    })());
+  }
+  return savedHistory.get(symbol);
+}
+
+// Closes with today's live price as the last one, so indicators match the quote on screen.
+async function getClosesWithLive(symbol, quote, days) {
+  const bars = await getStooqHistoryFull(symbol, days);
+  if (!bars) return null;
+  const closes = bars.map(b => b.c);
+  if (!quote.t) return closes;
+  const quoteDate = new Date(quote.t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  const lastDate = bars[bars.length - 1].dateStr;
+  if (quoteDate === lastDate) closes[closes.length - 1] = quote.c;
+  else if (quoteDate > lastDate) closes.push(quote.c);
+  return closes;
+}
+
 async function getStooqHistory(symbol, days = 220) {
   // Backward-compat wrapper that returns just close prices.
   const bars = await getStooqHistoryFull(symbol, days);
@@ -3907,6 +3952,9 @@ async function getStooqHistory(symbol, days = 220) {
 // Returns array of OHLCV bars: [{ t: unix_seconds, dateStr: 'YYYY-MM-DD', o, h, l, c, v }, ...]
 // Chronological order (oldest first). Each entry corresponds to a real trading date from Stooq.
 async function getStooqHistoryFull(symbol, days = 220) {
+  const saved = await getSavedHistory(symbol);
+  if (saved) return saved.slice(-days);
+
   // Stooq uses .us suffix for US tickers
   const today = new Date();
   const start = new Date(today.getTime() - days * 1.6 * 24 * 60 * 60 * 1000);
@@ -4694,7 +4742,7 @@ async function findOptionOfTheDay() {
       // Use existing scan data — we already have prices, atr, vol
       candidates = sourcePool.map(r => ({
         symbol: r.symbol,
-        quote: { c: r.price, d: r.change, dp: r.changePct, h: r.high, l: r.low, pc: r.price - r.change, o: r.price - r.change },
+        quote: { c: r.price, d: r.change, dp: r.changePct, h: r.high, l: r.low, pc: r.price - r.change, o: r.price - r.change, t: r.t },
         atr: r.atr,
         vol: r.vol,
       }));
@@ -4707,7 +4755,9 @@ async function findOptionOfTheDay() {
           try {
             const q = await getQuote(sym);
             if (!q || !q.c) return null;
-            return { symbol: sym, quote: q, atr: null, vol: null };
+            const bars = await getSavedHistory(sym);
+            const candles = bars && { h: bars.map(b => b.h), l: bars.map(b => b.l), c: bars.map(b => b.c) };
+            return { symbol: sym, quote: q, atr: calcATR(candles), vol: calcRealizedVol(candles) };
           } catch { return null; }
         }));
         candidates.push(...results.filter(Boolean));
@@ -4952,7 +5002,7 @@ async function renderOOTD(pick) {
     // Async fetch — show loading then update when done
     (async () => {
       try {
-        const closes = await getStooqHistory(pick.symbol, 270);
+        const closes = await getClosesWithLive(pick.symbol, q, 270);
         let ma200info = null, rsiInfo = null, ivRank = null;
         if (closes && closes.length >= 200) {
           ma200info = classifyMA(q.c, computeMA(closes, 200));
@@ -5274,7 +5324,7 @@ async function runScan() {
           if (!q || !q.c) return null;
           // Skip candle calls entirely once we know they're not allowed (saves quota)
           let atr = null, vol = null;
-          if (candlesAvailable) {
+          if (candlesAvailable || await getSavedHistory(sym)) {
             try {
               const candles = await getCandles(sym, 'D', 30);
               if (candles && candles.s === 'ok') {
@@ -5294,7 +5344,7 @@ async function runScan() {
             change: q.d || 0,
             changePct: q.dp || 0,
             range: q.h && q.l ? ((q.h - q.l) / q.c) * 100 : 0,
-            high: q.h, low: q.l,
+            high: q.h, low: q.l, t: q.t,
             atr, vol,
             targets,
             bias
@@ -6547,7 +6597,7 @@ function renderTechDashboard(symbol, quote, ma200info, rsiInfo, entry, dataSourc
   } else {
     document.getElementById('tc-ma-price').textContent = 'N/A';
     if (dataSource === 'intraday') {
-      document.getElementById('tc-ma-sub').innerHTML = `<span style="color:var(--warn)">Stooq history blocked</span> — try a hard refresh, or this symbol may not be on Stooq's US feed.`;
+      document.getElementById('tc-ma-sub').innerHTML = `<span style="color:var(--warn)">No price history</span> for this ticker. It is saved daily for tickers in the Movers and Outlook lists.`;
     } else if (dataSource === 'partial') {
       document.getElementById('tc-ma-sub').textContent = 'Insufficient history (need 200 days)';
     } else {
@@ -6898,7 +6948,7 @@ async function runTechAnalysis(symbol, quote) {
   // Fetch historical closes from Stooq (best effort — may take several seconds through CORS proxies)
   let closes = null;
   try {
-    closes = await getStooqHistory(symbol, 270);
+    closes = await getClosesWithLive(symbol, quote, 270);
   } catch (e) {
     closes = null;
   }
@@ -7439,7 +7489,7 @@ async function downloadReport() {
 
     const html = buildReportHtml({
       generatedAt: new Date(),
-      source: 'Finnhub',
+      source: 'Finnhub, with price history from Yahoo Finance',
       notes,
       outlook: outlookState.data,
       tickers: state.moversData.map(r => ({
