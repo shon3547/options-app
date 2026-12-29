@@ -1905,6 +1905,15 @@
   .ootd-legs .leg {
     font-size: 12px;
   }
+  .ootd-warn { color: var(--warn); font-size: 12px; margin-bottom: 14px; }
+  .ootd-legs .leg-strike { color: var(--ink); font-size: 15px; }
+  .leg-strike { white-space: nowrap; }
+  .leg-strike-label { color: var(--ink-faint); font-size: 9px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; margin-right: 5px; }
+  .strategy-card .leg { grid-template-columns: auto 1fr auto auto; }
+  .ticker-pick-head { padding: 18px 28px 0; font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase; color: var(--accent); }
+  #ticker-pick .ootd-body { padding-top: 14px; }
+  #ticker-pick .ootd-footer { gap: 14px; }
+  .ticker-pick-msg { padding: 20px 28px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; color: var(--ink-dim); font-size: 13px; }
 
   .ootd-stats-block {
     display: grid;
@@ -3257,6 +3266,8 @@
 
       <div id="quote-container"></div>
 
+      <div class="ootd-card" id="ticker-pick" style="display:none"></div>
+
       <div id="earnings-container"></div>
 
       <div id="chart-container" class="tv" style="display:none">
@@ -4499,7 +4510,7 @@ function renderStrategies(strats, spot) {
         <div class="leg">
           <span class="leg-action ${l.action.toLowerCase()}">${l.action}</span>
           <span class="leg-desc">${l.desc}</span>
-          <span class="leg-strike">${legPriceHtml(l)}${l.strike}</span>
+          <span class="leg-strike">${legPriceHtml(l)}${l.isStock ? '' : '<span class="leg-strike-label">Strike</span>'}${l.strike}</span>
           ${legDeltaHtml}
         </div>
       `;
@@ -4678,14 +4689,8 @@ function populateOOTDSignals(techData) {
   }
 }
 
-async function renderOOTD(pick) {
-  const loading = document.getElementById('ootd-loading');
-  const content = document.getElementById('ootd-content');
-  const q = pick.quote;
-  const s = pick.strategy;
-  const isUp = (q.d || q.dp || 0) >= 0;
-  const name = COMPANY_NAMES[pick.symbol] || pick.symbol;
-
+// The trade itself: strategy, expiration, strikes and costs. Used by the Option of the Day and by searched stocks.
+function pickBodyHtml(s) {
   // Format strategy values
   const debitStr = s.debit < 0
     ? `+$${Math.abs(s.debit).toFixed(2)} cr`
@@ -4693,6 +4698,94 @@ async function renderOOTD(pick) {
   const gainStr = typeof s.maxGain === 'number' ? `$${s.maxGain.toFixed(2)}` : s.maxGain;
   const lossStr = `$${(typeof s.maxLoss === 'number' ? s.maxLoss : 0).toFixed(2)}`;
   const beStr = typeof s.breakeven === 'number' ? `$${s.breakeven.toFixed(2)}` : s.breakeven;
+
+  return `
+    <div class="ootd-body">
+      <div class="ootd-strategy-block">
+        <div class="ootd-strategy-name">${s.name}</div>
+        <div class="ootd-bias-row">
+          <span class="ootd-bias-pill ${s.bias}">${s.bias}</span>
+          <span class="ootd-score-pill">Fit ${Math.round(s.score)}/100</span>
+        </div>
+        <div class="ootd-thesis">${s.thesis}</div>
+        ${s.wideQuotes ? '<div class="ootd-warn">Wide gap between bid and ask. Use a limit order.</div>' : ''}
+        ${s.expiration ? `
+          <div class="ootd-exp">
+            <span class="ootd-exp-icon">⏳</span>
+            <div>
+              <span class="ootd-exp-label">Target Expiration</span>
+              <span class="ootd-exp-date">${s.expiration.dateStr}</span>
+            </div>
+            <div style="text-align:center">
+              <div class="ootd-exp-dte">${s.expiration.dte}</div>
+              <div class="ootd-exp-dte-label">Days</div>
+            </div>
+            <span class="ootd-exp-tag ${s.expiration.tag.toLowerCase()}">${s.expiration.tag}</span>
+          </div>
+        ` : ''}
+        <div class="ootd-legs">
+          ${s.legs.map(l => `
+            <div class="leg">
+              <span class="leg-action ${l.action.toLowerCase()}">${l.action}</span>
+              <span class="leg-desc">${l.desc}</span>
+              <span class="leg-strike">${legPriceHtml(l)}${l.isStock ? '' : '<span class="leg-strike-label">Strike</span>'}${l.strike}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="ootd-stats-block">
+        <div class="ootd-stat">
+          <div class="ootd-stat-label">Cost</div>
+          <div class="ootd-stat-val accent">${debitStr}</div>
+        </div>
+        <div class="ootd-stat">
+          <div class="ootd-stat-label">Breakeven</div>
+          <div class="ootd-stat-val">${beStr}</div>
+        </div>
+        <div class="ootd-stat">
+          <div class="ootd-stat-label">Max Gain</div>
+          <div class="ootd-stat-val bull">${gainStr}</div>
+        </div>
+        <div class="ootd-stat">
+          <div class="ootd-stat-label">Max Loss</div>
+          <div class="ootd-stat-val bear">${lossStr}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// Best-fitting trade for the searched stock, shown right under its price.
+function renderTickerPick(symbol, strat, asOf) {
+  const card = document.getElementById('ticker-pick');
+  card.style.display = '';
+  card.innerHTML = `
+    <div class="ticker-pick-head"><span>Best fit for ${symbol}</span></div>
+    ${pickBodyHtml(strat)}
+    <div class="ootd-footer">
+      <span>${asOf}</span>
+      <button class="ootd-footer-action" type="button">See all strategies ↓</button>
+    </div>`;
+  card.querySelector('button').addEventListener('click', () =>
+    document.getElementById('strategy-output').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}
+
+// Loading, or the reason there is no trade to show. No text hides the card.
+function showTickerPickMessage(text, connect = false) {
+  const card = document.getElementById('ticker-pick');
+  card.style.display = text ? '' : 'none';
+  card.innerHTML = '<div class="ticker-pick-msg"><span></span></div>';
+  card.querySelector('span').textContent = text;
+  if (connect) card.firstChild.insertAdjacentHTML('beforeend', '<button class="ootd-footer-action" type="button" onclick="openModal()">Connect option prices</button>');
+}
+
+async function renderOOTD(pick) {
+  const loading = document.getElementById('ootd-loading');
+  const content = document.getElementById('ootd-content');
+  const q = pick.quote;
+  const s = pick.strategy;
+  const isUp = (q.d || q.dp || 0) >= 0;
+  const name = COMPANY_NAMES[pick.symbol] || pick.symbol;
 
   // Build a punchy headline phrase based on bias
   const headlines = {
@@ -4725,58 +4818,7 @@ async function renderOOTD(pick) {
       </div>
     </div>
 
-    <div class="ootd-body">
-      <div class="ootd-strategy-block">
-        <div class="ootd-strategy-name">${s.name}</div>
-        <div class="ootd-bias-row">
-          <span class="ootd-bias-pill ${s.bias}">${s.bias}</span>
-          <span class="ootd-score-pill">Fit ${Math.round(s.score)}/100</span>
-        </div>
-        <div class="ootd-thesis">${s.thesis}</div>
-        ${s.expiration ? `
-          <div class="ootd-exp">
-            <span class="ootd-exp-icon">⏳</span>
-            <div>
-              <span class="ootd-exp-label">Target Expiration</span>
-              <span class="ootd-exp-date">${s.expiration.dateStr}</span>
-            </div>
-            <div style="text-align:center">
-              <div class="ootd-exp-dte">${s.expiration.dte}</div>
-              <div class="ootd-exp-dte-label">Days</div>
-            </div>
-            <span class="ootd-exp-tag ${s.expiration.tag.toLowerCase()}">${s.expiration.tag}</span>
-          </div>
-        ` : ''}
-        <div class="ootd-legs">
-          ${s.legs.map(l => `
-            <div class="leg">
-              <span class="leg-action ${l.action.toLowerCase()}">${l.action}</span>
-              <span class="leg-desc">${l.desc}</span>
-              <span class="leg-strike">${legPriceHtml(l)}${l.strike}</span>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-
-      <div class="ootd-stats-block">
-        <div class="ootd-stat">
-          <div class="ootd-stat-label">Cost</div>
-          <div class="ootd-stat-val accent">${debitStr}</div>
-        </div>
-        <div class="ootd-stat">
-          <div class="ootd-stat-label">Breakeven</div>
-          <div class="ootd-stat-val">${beStr}</div>
-        </div>
-        <div class="ootd-stat">
-          <div class="ootd-stat-label">Max Gain</div>
-          <div class="ootd-stat-val bull">${gainStr}</div>
-        </div>
-        <div class="ootd-stat">
-          <div class="ootd-stat-label">Max Loss</div>
-          <div class="ootd-stat-val bear">${lossStr}</div>
-        </div>
-      </div>
-    </div>
+    ${pickBodyHtml(s)}
 
     <div class="ootd-footer">
       <span>Strongest of ${pick.candidates} tickers · ${pick.chain.source} quotes from ${quoteTime(pick.chain.asOf)} · Move ${pick.movePct.toFixed(2)}% · Range ${pick.rangePct.toFixed(2)}%</span>
@@ -4990,6 +5032,7 @@ async function runAnalysis(symbol) {
       <div class="empty-state-text">Loading ${symbol}…</div>
     </div>`;
   document.getElementById('quote-container').innerHTML = '';
+  showTickerPickMessage('');
   priceChart.hide();
   document.getElementById('tech-dash-container').style.display = 'none';
   document.getElementById('chain-section').style.display = 'none';
@@ -5990,9 +6033,11 @@ async function loadOptions(symbol, quote, tech, expiration = null) {
   if (!canGetOptions(optionsCfg, symbol)) {
     section.style.display = 'none';
     showStrategyMessage(CONNECT_OPTIONS_HTML, 'Not connected');
+    showTickerPickMessage(`Connect option prices to see strike prices for ${symbol}.`, true);
     return;
   }
   section.style.display = 'block';
+  if (!expiration) showTickerPickMessage(`Finding the best strikes for ${symbol}…`);
   document.getElementById('chain-title').textContent = `${symbol} Option Chain`;
   document.getElementById('strat-update').innerHTML = update.innerHTML = '<span class="loading"></span> Loading real option quotes…';
 
@@ -6012,9 +6057,11 @@ async function loadOptions(symbol, quote, tech, expiration = null) {
     const asOf = `${chain.source} quotes from ${quoteTime(chain.asOf)}`;
     if (strats.length) {
       renderStrategies(strats, chain.spot);
+      renderTickerPick(symbol, strats[0], asOf);
       document.getElementById('strat-update').textContent = asOf;
     } else {
       showStrategyMessage('<div class="empty-state"><div class="empty-state-text">No strategy can be priced for this expiration. Its options have no usable bid and ask right now.</div></div>', asOf);
+      showTickerPickMessage('No strikes to show: the options for this expiration have no usable bid and ask right now.');
     }
     update.textContent = asOf;
 
@@ -6026,6 +6073,7 @@ async function loadOptions(symbol, quote, tech, expiration = null) {
     section.style.display = 'none';
     showStrategyMessage('<div class="empty-state"><div class="empty-state-mark">!</div><div class="empty-state-text"></div></div>', 'Unavailable');
     document.querySelector('#strategy-output .empty-state-text').textContent = e.message;
+    showTickerPickMessage(`No strikes to show. ${e.message}`);
   }
 }
 
@@ -6719,6 +6767,7 @@ async function saveKey() {
       closeModal();
       // Kick off Option of the Day scan now that we have a verified key
       findOptionOfTheDay();
+      if (state.currentSymbol) runAnalysis(state.currentSymbol); // redo the open stock with the new keys
     } else {
       throw new Error('Test quote returned no data');
     }
