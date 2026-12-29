@@ -121,6 +121,24 @@ function saveHistory(histories) {
   console.log(`Saved price history for ${Object.keys(histories).length} tickers.`);
 }
 
+// Every ordinary US-listed stock, for the app's gappers page to scan. From Nasdaq's official symbol lists.
+const NOT_COMMON = /\b(warrants?|rights?|units?|preferred|notes?|debentures?|bonds?|fund|acquisition corp\w*)\b|%/i;
+async function saveUniverse() {
+  const rows = async (file) => {
+    const res = await fetch(`https://www.nasdaqtrader.com/dynamic/symdir/${file}.txt`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.text()).trim().split(/\r?\n/).slice(1, -1).map(l => l.split('|'));
+  };
+  const [nasdaq, other] = await Promise.all([rows('nasdaqlisted'), rows('otherlisted')]);
+  const symbols = [
+    ...nasdaq.filter(r => r[3] === 'N' && r[6] === 'N'),                          // no test issues, no ETFs
+    ...other.filter(r => 'NA'.includes(r[2]) && r[4] === 'N' && r[6] === 'N'),    // NYSE and NYSE American
+  ].filter(r => /^[A-Z.]+$/.test(r[0]) && !NOT_COMMON.test(r[1])).map(r => r[0]);
+  if (symbols.length < 3000) throw new Error(`only ${symbols.length} stocks listed`);
+  fs.writeFileSync(path.join(HISTORY_DIR, '_universe.json'), JSON.stringify({ updated: etDate(new Date()), symbols }));
+  console.log(`Saved ${symbols.length} stocks for the gappers scan.`);
+}
+
 async function collect() {
   const histories = { SPY: await getHistory('SPY') };
   if (histories.SPY.tradeDate !== etDate(new Date()) && !FORCE) return null;
@@ -144,6 +162,8 @@ async function collect() {
     }
   }));
   saveHistory(histories);
+  // The app keeps using the last good list if this fails
+  await saveUniverse().catch(e => console.warn(`Gappers stock list: ${e.message}`));
 
   const outlook = {};
   for (const s of outlookSymbols) {

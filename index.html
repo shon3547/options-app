@@ -1613,6 +1613,31 @@
     animation: none;
   }
 
+  /* SMALL CAP GAPPERS (see gappers.js) */
+  .gap-rules { background: var(--bg-card); border: 1px solid var(--line); padding: 20px 24px; margin-bottom: 20px; font-size: 13px; line-height: 1.6; color: var(--ink-dim); }
+  .gap-rules ol { margin: 0 0 12px; padding-left: 20px; color: var(--ink); }
+  .gap-rules li { margin-bottom: 4px; }
+  .gap-rules p { max-width: 90ch; font-size: 12px; }
+  .gap-rules a { color: var(--accent); }
+  .gap-rules .gap-risk { color: var(--warn); margin-top: 8px; }
+  .gap-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 28px; font-size: 12px; color: var(--ink-dim); }
+  .gap-controls .universe-select { width: auto; }
+  .gap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+  .gap-card { background: var(--bg-card); border: 1px solid var(--line); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .gap-card.good { border-color: var(--bull); }
+  .gap-card header { all: unset; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .gap-card strong { font-family: 'Fraunces', serif; font-size: 22px; }
+  .gap-name { color: var(--ink-dim); font-size: 12px; margin-left: 10px; }
+  .gap-price { font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .gap-price small { color: var(--bull); font-size: 12px; margin-left: 8px; }
+  .gap-status { font-size: 13px; font-weight: 700; color: var(--ink-dim); }
+  .gap-status.good { color: var(--bull); } .gap-status.warn { color: var(--warn); } .gap-status.bad { color: var(--bear); }
+  .gap-card ol { list-style: none; margin: 0; padding: 0; font-size: 12px; line-height: 1.5; }
+  .gap-card li { display: grid; grid-template-columns: 20px 1fr; padding: 5px 0; border-top: 1px solid var(--line); color: var(--ink); }
+  .gap-card li.yes b { color: var(--bull); } .gap-card li.no b { color: var(--bear); } .gap-card li.na { color: var(--ink-dim); }
+  .gap-card footer { all: unset; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 11px; color: var(--ink-dim); margin-top: auto; }
+  .gap-card footer button { margin-left: auto; }
+
   /* PRICE CHART (see chart.js) */
   .tv {
     background: #131722;
@@ -3211,8 +3236,9 @@
       <button class="nav-tab active" data-page="strategies"><span class="num">01</span>Strategies</button>
       <button class="nav-tab" data-page="outlook"><span class="num">02</span>Outlook</button>
       <button class="nav-tab" data-page="movers"><span class="num">03</span>Movers</button>
-      <button class="nav-tab" data-page="watchlist"><span class="num">04</span>Watchlist</button>
-      <button class="nav-tab" data-page="journal"><span class="num">05</span>Journal</button>
+      <button class="nav-tab" data-page="gappers"><span class="num">04</span>Gappers</button>
+      <button class="nav-tab" data-page="watchlist"><span class="num">05</span>Watchlist</button>
+      <button class="nav-tab" data-page="journal"><span class="num">06</span>Journal</button>
     </nav>
     <div class="header-right">
       <div class="clock disconnected" id="clock"><span class="live"></span><span id="clock-text">— · —</span></div>
@@ -3478,6 +3504,50 @@
 
     </section>
 
+    <!-- ====================== SMALL CAP GAPPERS ====================== -->
+    <section class="page" id="page-gappers">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Small cap <em>gappers</em>.<br /><strong>Three rules, checked.</strong></h1>
+          <div class="page-subtitle">Pre-market high · Breakout · VWAP</div>
+        </div>
+        <div class="page-meta">
+          <span class="big" id="gappers-count">—</span>
+          Gappers
+        </div>
+      </div>
+
+      <div class="gap-rules">
+        <ol>
+          <li><b>Clear pre-market high.</b> It traded before the open and left an obvious high.</li>
+          <li><b>Above that high.</b> After 9:30, price is above the pre-market high.</li>
+          <li><b>Above VWAP.</b> Price is above the volume-weighted average price. Losing VWAP is the video's cue to get out.</li>
+        </ol>
+        <p>Rules from <a href="https://www.youtube.com/shorts/pMv25BfyDkk" target="_blank" rel="noopener">TraderTV Live</a>. The video gives no numbers, so this page counts a high as clear when at least 50,000 shares traded pre-market and price then fell 5% or more from it. Small cap means under $2B, priced $1 to $20.</p>
+        <p class="gap-risk">These stocks can drop fast, halt without warning and have wide spreads. Candles, VWAP and the scan run about 15 minutes behind, so check your broker's live chart before acting.</p>
+      </div>
+
+      <div class="gap-controls">
+        <label for="gappers-min">Gap of at least</label>
+        <select class="universe-select" id="gappers-min">
+          <option value="10">10%</option><option value="20" selected>20%</option><option value="30">30%</option><option value="50">50%</option>
+        </select>
+        <button class="btn-primary" id="gappers-scan">⟳ Scan for gappers</button>
+        <span class="gap-coverage" id="gappers-note"></span>
+        <button class="mt-action" id="gappers-full" type="button" style="display:none"></button>
+      </div>
+
+      <div class="section-head">
+        <span class="section-num">§</span>
+        <span class="section-title">Today's Gappers</span>
+        <span class="section-line"></span>
+        <span class="section-tag" id="gappers-update" role="status">Awaiting scan</span>
+      </div>
+      <div id="gappers-output">
+        <div class="empty-state"><div class="empty-state-text">Scan between 4:00 AM and 4:00 PM ET to find today's small cap gappers</div></div>
+      </div>
+    </section>
+
     <!-- ====================== PAGE 4: WATCHLIST ====================== -->
     <section class="page" id="page-watchlist">
       <div class="page-head">
@@ -3672,6 +3742,7 @@
 <script src="report.js"></script>
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
 <script src="chart.js"></script>
+<script src="gappers.js"></script>
 <script>
 // ====================================================================
 // STATE
@@ -5056,7 +5127,9 @@ async function runAnalysis(symbol) {
     renderQuote(symbol, quote, profile);
     renderTechDashboard(tech, quote);
 
-    priceChart.show(symbol, { quote, options: optionsCfg, daily: (sym) => getStooqHistoryFull(sym, 300) });
+    const focus = state.chartFocus && state.chartFocus.symbol === symbol ? state.chartFocus : null; // set by the gappers page
+    state.chartFocus = null;
+    priceChart.show(symbol, { quote, options: optionsCfg, daily: (sym) => getStooqHistoryFull(sym, 300), focus });
 
     // Start real-time polling for this symbol
     startRealtimePolling();
@@ -7080,6 +7153,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(updateClock, 1000);
 
   priceChart.init(document.getElementById('chart-container'));
+  gappersPage.init();
 
   // Option chain calls/puts toggle
   wireChainControls();

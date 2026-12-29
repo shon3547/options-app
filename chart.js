@@ -241,10 +241,11 @@ const priceChart = (() => {
   let root, el, symbol = null, quote = null, cfg = { provider: 'marketdata', token: '' }, loadDaily = null;
   let interval = 'D', base = [], ticks = [], source = '', range = null, token = 0, refreshTimer = null;
   let chart = null, series = {}, shading = [], drawings = new DrawingLayer(), tool = null, anchor = null;
-  let bars = [], slots = [], studies = {}, hover = null, pendingView = null;
+  let bars = [], slots = [], studies = {}, hover = null, pendingView = null, focus = null;
 
   const savePrefs = () => write(PREFS_KEY, prefs);
-  const on = (name) => prefs.studies.includes(name);
+  // focus: opened from the gappers page as { level: { price, title } }, with 1-minute candles and VWAP
+  const on = (name) => prefs.studies.includes(name) || (name === 'vwap' && !!focus && focus.vwap);
   const intradayAllowed = () => cfg.provider === 'marketdata' && canGetOptions(cfg, symbol);
   const isIntraday = () => CHART_INTERVALS[interval].sec < 86400;
   const myDrawings = () => read(DRAW_KEY, {})[symbol] || [];
@@ -400,6 +401,9 @@ const priceChart = (() => {
     drawings = new DrawingLayer();
     series.main.attachPrimitive(drawings);
     drawings.set(myDrawings());
+    if (focus && focus.level) {
+      series.main.createPriceLine({ price: focus.level.price, title: focus.level.title, color: '#ffb547', lineWidth: 1, lineStyle: L.LineStyle.Solid, axisLabelVisible: true });
+    }
     chart.subscribeCrosshairMove(onCrosshair);
     chart.subscribeClick(onClick);
     paint();
@@ -595,6 +599,7 @@ const priceChart = (() => {
       else if (d.type) { prefs.type = d.type; savePrefs(); rebuildInPlace(); }
       else if (d.study) {
         prefs.studies = on(d.study) ? prefs.studies.filter(s => s !== d.study) : [...prefs.studies, d.study];
+        if (focus && d.study === 'vwap') focus.vwap = false;
         savePrefs(); rebuildInPlace();
       } else if (d.tool) setTool(d.tool === 'cursor' ? null : d.tool);
       else if (d.act === 'undo') { saveDrawings(myDrawings().slice(0, -1)); if (chart) drawings.set(myDrawings()); }
@@ -613,9 +618,11 @@ const priceChart = (() => {
   return {
     init,
     // daily(symbol) must resolve to saved daily bars: [{ dateStr, o, h, l, c, v }]
-    show(sym, { quote: q, options, daily }) {
+    show(sym, { quote: q, options, daily, focus: f }) {
       symbol = sym; quote = q; cfg = options; loadDaily = daily; ticks = []; tool = null; anchor = null; range = null;
       interval = intradayAllowed() || ['D', 'W'].includes(prefs.interval) ? prefs.interval : 'D';
+      focus = f && intradayAllowed() ? { ...f, vwap: true } : null;
+      if (focus) { interval = '1'; range = CHART_RANGES[0]; }
       root.style.display = '';
       el.name.textContent = sym;
       this.tick(q);
