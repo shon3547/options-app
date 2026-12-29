@@ -1,0 +1,171 @@
+// Builds the daily HTML report and, with --send, emails it.
+//
+//   node scripts/daily-report.js          writes volatility-desk-report.html
+//   --send                                also emails it (needs GMAIL_USER, GMAIL_APP_PASSWORD)
+//   --force                               runs even if the market did not trade today
+//
+// REPORT_TO is optional (defaults to GMAIL_USER).
+// FINNHUB_API_KEY is optional and adds earnings dates and headlines.
+process.env.TZ = 'America/New_York'; // expirations are worked out in market time
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+for (const file of ['engine.js', 'report.js']) {
+  vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), { filename: file });
+}
+
+const SEND = process.argv.includes('--send');
+const FORCE = process.argv.includes('--force');
+const FINNHUB_KEY = process.env.FINNHUB_API_KEY;
+const OUT = 'volatility-desk-report.html';
+const DAY = 86400000;
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const etDate = (d) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+
+// Quote plus two years of daily bars, from Yahoo's public chart endpoint.
+async function getHistory(symbol) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol.replace('.', '-'))}?range=2y&interval=1d`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return parseHistory((await res.json()).chart.result[0]);
+    } catch (e) {
+      if (attempt === 2) throw e;
+      await sleep(3000 * (attempt + 1));
+    }
+  }
+}
+
+function parseHistory(r) {
+  const k = r.indicators.quote[0], m = r.meta;
+  const tradeDate = etDate(new Date(m.regularMarketTime * 1000));
+  const past = r.timestamp
+    .map((t, i) => ({ date: etDate(new Date(t * 1000)), h: k.high[i], l: k.low[i], c: k.close[i] }))
+    .filter(b => b.date < tradeDate && b.c != null && b.h != null && b.l != null);
+  const c = m.regularMarketPrice, h = m.regularMarketDayHigh, l = m.regularMarketDayLow;
+  const pc = past[past.length - 1].c;
+  return {
+    tradeDate,
+    bars: [...past, { date: tradeDate, h, l, c }],
+    quote: { c, d: c - pc, dp: ((c - pc) / pc) * 100, h, l, pc },
+  };
+}
+
+// The free Finnhub plan allows 60 calls a minute.
+async function finnhub(endpoint) {
+  await sleep(1100);
+  const res = await fetch(`https://finnhub.io/api/v1${endpoint}`, {
+    headers: { 'X-Finnhub-Token': FINNHUB_KEY }, signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function getEarnings(symbol) {
+  const today = etDate(new Date());
+  const data = await finnhub(`/calendar/earnings?from=${today}&to=${etDate(new Date(Date.now() + 90 * DAY))}&symbol=${encodeURIComponent(symbol)}`);
+  const next = (data.earningsCalendar || []).sort((a, b) => a.date.localeCompare(b.date))[0];
+  return next ? { date: next.date, days: Math.round((Date.parse(next.date) - Date.parse(today)) / DAY) } : null;
+}
+
+async function getNews(symbol) {
+  const items = await finnhub(`/company-news?symbol=${encodeURIComponent(symbol)}&from=${etDate(new Date(Date.now() - 3 * DAY))}&to=${etDate(new Date())}`);
+  return items.slice(0, 3);
+}
+
+function analyze(symbol, { bars, quote }) {
+  const closes = bars.map(b => b.c);
+  const candles = { h: bars.map(b => b.h), l: bars.map(b => b.l), c: closes };
+  const vol = calcRealizedVol(candles);
+  const ma200info = classifyMA(quote.c, computeMA(closes, 200));
+  const rsiInfo = classifyRSI(computeRSI(closes));
+  return {
+    symbol, name: COMPANY_NAMES[symbol] || symbol, quote, vol, ma200info, rsiInfo,
+    atr: calcATR(candles),
+    bias: classifyBias(quote, vol),
+    ivRank: computeIVRank(closes.slice(-272)), // one year of 20-day windows
+    entry: computeEntrySignal(quote, ma200info, rsiInfo),
+  };
+}
+
+async function collect() {
+  const histories = { SPY: await getHistory('SPY') };
+  if (histories.SPY.tradeDate !== etDate(new Date()) && !FORCE) return null;
+
+  const universe = [...new Set([...UNIVERSES.megacap, ...OOTD_UNIVERSE])];
+  const outlookSymbols = OUTLOOK_SECTIONS.flatMap(s => s.symbols);
+  const missing = [];
+  for (const symbol of new Set([...outlookSymbols, ...universe])) {
+    if (histories[symbol]) continue;
+    try {
+      histories[symbol] = await getHistory(symbol);
+    } catch (e) {
+      missing.push(symbol);
+      console.warn(`${symbol}: ${e.message}`);
+    }
+    await sleep(250);
+  }
+
+  const outlook = {};
+  for (const s of outlookSymbols) {
+    if (histories[s]) outlook[s] = { quote: histories[s].quote, bias: classifyBias(histories[s].quote, null) };
+  }
+  const tickers = universe.filter(s => histories[s]).map(s => analyze(s, histories[s]));
+  if (tickers.length < universe.length / 2) {
+    throw new Error(`Only ${tickers.length} of ${universe.length} tickers loaded, so no report was made.`);
+  }
+
+  const notes = [];
+  if (missing.length) notes.push(`No data today for: ${missing.join(', ')}.`);
+  if (FINNHUB_KEY) {
+    let failed = 0;
+    for (const t of tickers) {
+      try { t.earnings = await getEarnings(t.symbol); } catch { failed++; }
+      try { t.news = await getNews(t.symbol); } catch { failed++; }
+    }
+    if (failed) notes.push(`${failed} earnings or news lookups failed. Earnings dates that could not be checked show as n/a.`);
+  } else {
+    notes.push('Earnings dates and headlines are missing because no Finnhub key is set.');
+  }
+  return { generatedAt: new Date(), source: FINNHUB_KEY ? 'Yahoo Finance and Finnhub' : 'Yahoo Finance', notes, outlook, tickers };
+}
+
+async function send(data, report) {
+  const { GMAIL_USER, GMAIL_APP_PASSWORD, REPORT_TO } = process.env;
+  const { subject, html } = buildEmailSummary(data);
+  // SMTP_URL is for testing against a local mail server.
+  const transport = require('nodemailer').createTransport(process.env.SMTP_URL
+    || { service: 'gmail', auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD } });
+  await transport.sendMail({
+    from: `Volatility Desk <${GMAIL_USER}>`,
+    to: REPORT_TO || GMAIL_USER,
+    subject, html,
+    attachments: [{ filename: `volatility-desk-${etDate(data.generatedAt)}.html`, content: report, contentType: 'text/html' }],
+  });
+}
+
+async function main() {
+  if (SEND && !(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)) {
+    throw new Error('Set GMAIL_USER and GMAIL_APP_PASSWORD to send the report.');
+  }
+  const data = await collect();
+  if (!data) {
+    console.log('The market did not trade today, so there is no report.');
+    return;
+  }
+  const report = buildReportHtml(data);
+  fs.writeFileSync(OUT, report);
+  console.log(`Wrote ${OUT}: ${data.tickers.length} tickers, ${Math.round(report.length / 1024)} KB`);
+  if (SEND) {
+    await send(data, report);
+    console.log('Email sent.');
+  }
+}
+
+main().catch(e => {
+  console.error(e.message);
+  process.exitCode = 1;
+});
