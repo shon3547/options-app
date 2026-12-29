@@ -105,29 +105,15 @@ function computeMA(closes, period) {
 // Compute Wilder's RSI from a series of closes
 function computeRSI(closes, period = 14) {
   if (!closes || closes.length < period + 1) return null;
-  const slice = closes.slice(-(period + 1));
-  let gains = 0, losses = 0;
-  for (let i = 1; i < slice.length; i++) {
-    const diff = slice[i] - slice[i - 1];
-    if (diff > 0) gains += diff;
-    else losses -= diff;
+  let avgGain = 0, avgLoss = 0;
+  for (let i = 1; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    const gain = Math.max(diff, 0), loss = Math.max(-diff, 0);
+    if (i <= period) { avgGain += gain / period; avgLoss += loss / period; }
+    else { avgGain = (avgGain * (period - 1) + gain) / period; avgLoss = (avgLoss * (period - 1) + loss) / period; }
   }
-  const avgGain = gains / period;
-  const avgLoss = losses / period;
   if (avgLoss === 0) return 100;
-  const rs = avgGain / avgLoss;
-  return 100 - (100 / (1 + rs));
-}
-
-// Fast intraday RSI proxy when we don't have history.
-// Uses the position of current price within today's range as a stand-in for momentum strength.
-function intradayRSIProxy(quote) {
-  if (!quote || !quote.h || !quote.l || quote.h === quote.l) return 50;
-  // Where in the day's range are we? 0 = at low, 100 = at high.
-  const positionPct = ((quote.c - quote.l) / (quote.h - quote.l)) * 100;
-  // Blend with day-change to get a momentum-aware proxy.
-  const changeBias = Math.max(-20, Math.min(20, (quote.dp || 0) * 2));
-  return Math.max(0, Math.min(100, 15 + positionPct * 0.7 + changeBias * 0.3));
+  return 100 - 100 / (1 + avgGain / avgLoss);
 }
 
 // ===== IMPLIED VOLATILITY (ESTIMATED via realized vol) =====
@@ -185,33 +171,6 @@ function computeIVRank(closes) {
   };
 }
 
-// Fallback: estimate IV Rank from the day's intraday range alone
-// (when we can't get 1y history). This is much rougher.
-function estimateIVRankFromRange(quote, vol) {
-  // We have NO history baseline, so just use absolute rangePct vs typical heuristics
-  const range = (quote.h || 0) - (quote.l || 0);
-  const rangePct = quote.c > 0 ? (range / quote.c) * 100 : 0;
-  const dailyVolFromRealized = vol ? vol / Math.sqrt(252) * 100 : null;
-
-  // Big intraday move suggests elevated IV
-  // Typical large-cap daily range: 1-2%. Above 3% = elevated. Above 5% = high.
-  let estimatedRank, status;
-  if (rangePct < 1.5) { estimatedRank = 20; status = 'low'; }
-  else if (rangePct < 2.5) { estimatedRank = 35; status = 'medium'; }
-  else if (rangePct < 4) { estimatedRank = 55; status = 'medium'; }
-  else if (rangePct < 6) { estimatedRank = 75; status = 'high'; }
-  else { estimatedRank = 90; status = 'high'; }
-
-  return {
-    rank: estimatedRank,
-    currentIV: dailyVolFromRealized != null ? vol : null,
-    minIV: null,
-    maxIV: null,
-    status,
-    estimated: true, // marks this as low-confidence
-  };
-}
-
 // ====================================================================
 // PROBABILITY MATH (used by POP + Greeks)
 // ====================================================================
@@ -241,68 +200,6 @@ function probAbove(spot, target, sigma, daysToExp) {
   return normCDF(d2);
 }
 
-// Probability target is BELOW
-function probBelow(spot, target, sigma, daysToExp) {
-  const above = probAbove(spot, target, sigma, daysToExp);
-  return above == null ? null : 1 - above;
-}
-
-// Probability the underlying stays between low and high at expiration
-function probBetween(spot, low, high, sigma, daysToExp) {
-  const pHigh = probAbove(spot, high, sigma, daysToExp);
-  const pLow = probAbove(spot, low, sigma, daysToExp);
-  if (pHigh == null || pLow == null) return null;
-  return Math.max(0, Math.min(1, pLow - pHigh));
-}
-
-// ====================================================================
-// PROBABILITY OF PROFIT (POP) per strategy
-// ====================================================================
-// Computes POP given strategy archetype, spot, breakeven(s), IV, DTE.
-function computePOP(strategy, spot, sigma, daysToExp) {
-  if (!sigma || sigma <= 0 || !daysToExp || daysToExp <= 0) return null;
-
-  switch (strategy.name) {
-    case 'Long Call':
-      // Profits if S_T > strike + premium = single-point breakeven
-      if (typeof strategy.breakeven !== 'number') return null;
-      return probAbove(spot, strategy.breakeven, sigma, daysToExp);
-    case 'Long Put':
-      if (typeof strategy.breakeven !== 'number') return null;
-      return probBelow(spot, strategy.breakeven, sigma, daysToExp);
-    case 'Bull Call Spread':
-      if (typeof strategy.breakeven !== 'number') return null;
-      return probAbove(spot, strategy.breakeven, sigma, daysToExp);
-    case 'Bear Put Spread':
-      if (typeof strategy.breakeven !== 'number') return null;
-      return probBelow(spot, strategy.breakeven, sigma, daysToExp);
-    case 'Long Straddle':
-    case 'Long Strangle': {
-      // Two breakevens (string formatted "$X / $Y"). Profits OUTSIDE the range.
-      const m = String(strategy.breakeven || '').match(/\$([\d.]+)\s*\/\s*\$([\d.]+)/);
-      if (!m) return null;
-      const lo = parseFloat(m[1]), hi = parseFloat(m[2]);
-      const below = probBelow(spot, lo, sigma, daysToExp);
-      const above = probAbove(spot, hi, sigma, daysToExp);
-      if (below == null || above == null) return null;
-      return below + above;
-    }
-    case 'Iron Condor': {
-      // Two breakevens. Profits INSIDE the range.
-      const m = String(strategy.breakeven || '').match(/\$([\d.]+)\s*\/\s*\$([\d.]+)/);
-      if (!m) return null;
-      const lo = parseFloat(m[1]), hi = parseFloat(m[2]);
-      return probBetween(spot, lo, hi, sigma, daysToExp);
-    }
-    case 'Cash-Secured Put':
-      // Profits if S_T stays above breakeven (strike - premium)
-      if (typeof strategy.breakeven !== 'number') return null;
-      return probAbove(spot, strategy.breakeven, sigma, daysToExp);
-    default:
-      return null;
-  }
-}
-
 // Classify POP for color coding
 function classifyPOP(pop) {
   if (pop == null) return null;
@@ -330,50 +227,6 @@ function bsGreeks(isCall, S, K, sigma, daysToExp) {
   const vega_unit = S * normPDF(d1) * sqrtT;  // per 1.00 change in sigma
   const vega = vega_unit / 100; // per 1% change in sigma
   return { delta, theta, vega };
-}
-
-// Aggregate Greeks across strategy legs.
-// Each leg has action (BUY/SELL) and strike. Type (call/put) is inferred from desc.
-// Returns net Greeks (×100 multiplier) AND per-leg signed deltas (0-1 scale).
-function aggregateStrategyGreeks(strategy, spot, sigma, daysToExp) {
-  if (!strategy.legs || sigma == null || sigma <= 0 || daysToExp == null || daysToExp <= 0) return null;
-  let totalDelta = 0, totalTheta = 0, totalVega = 0;
-  let valid = 0;
-  const legDeltas = []; // parallel to strategy.legs
-
-  for (const leg of strategy.legs) {
-    const isCall = /call/i.test(leg.desc || '');
-    const isPut = /put/i.test(leg.desc || '');
-    if (!isCall && !isPut) {
-      legDeltas.push(null);
-      continue;
-    }
-    const strikeMatch = String(leg.strike || '').match(/\$?([\d.]+)/);
-    if (!strikeMatch) {
-      legDeltas.push(null);
-      continue;
-    }
-    const K = parseFloat(strikeMatch[1]);
-    if (!K || isNaN(K)) {
-      legDeltas.push(null);
-      continue;
-    }
-    const g = bsGreeks(isCall, spot, K, sigma, daysToExp);
-    if (!g) {
-      legDeltas.push(null);
-      continue;
-    }
-    const sign = leg.action === 'BUY' ? 1 : -1;
-    const signedLegDelta = sign * g.delta; // -1 to +1 range
-    legDeltas.push({ delta: g.delta, signedDelta: signedLegDelta, isCall });
-    // Multiply by 100 because options control 100 shares per contract
-    totalDelta += signedLegDelta * 100;
-    totalTheta += sign * g.theta * 100;
-    totalVega += sign * g.vega * 100;
-    valid++;
-  }
-  if (valid === 0) return null;
-  return { delta: totalDelta, theta: totalTheta, vega: totalVega, legDeltas };
 }
 
 // Classify per-strike delta to give traders quick context about moneyness.
@@ -426,43 +279,6 @@ function describeNetDelta(netDelta) {
     label: netDelta > 0 ? 'Near-stock bullish' : 'Near-stock bearish',
     detail: `Behaves almost exactly like ${Math.round(abs)} shares of stock`
   };
-}
-
-// ====================================================================
-// P&L DIAGRAM
-// Computes payoff at expiration for a strategy across a price range.
-// ====================================================================
-function computePayoffPoints(strategy, spot) {
-  // Build a price range ±25% around spot
-  const lo = spot * 0.75;
-  const hi = spot * 1.25;
-  const steps = 80;
-  const points = [];
-
-  // Initial debit/credit. debit > 0 means we paid, debit < 0 means we received credit.
-  const debit = typeof strategy.debit === 'number' ? strategy.debit : 0;
-
-  for (let i = 0; i <= steps; i++) {
-    const S = lo + ((hi - lo) * i) / steps;
-    let payoff = 0;
-    for (const leg of strategy.legs) {
-      const isCall = /call/i.test(leg.desc || '');
-      const isPut = /put/i.test(leg.desc || '');
-      const strikeMatch = String(leg.strike || '').match(/\$?([\d.]+)/);
-      if (!strikeMatch) continue;
-      const K = parseFloat(strikeMatch[1]);
-      if (!K || isNaN(K)) continue;
-      let intrinsic = 0;
-      if (isCall) intrinsic = Math.max(0, S - K);
-      else if (isPut) intrinsic = Math.max(0, K - S);
-      const sign = leg.action === 'BUY' ? 1 : -1;
-      payoff += sign * intrinsic;
-    }
-    // Subtract initial cost (or add credit)
-    const totalPnL = payoff - debit;
-    points.push({ S, pnl: totalPnL });
-  }
-  return points;
 }
 
 function renderPnLDiagram(strategy, spot) {
@@ -582,160 +398,21 @@ function calcRealizedVol(candles, period = 20) {
 // ====================================================================
 // TARGET CALCULATION (Page 2)
 // ====================================================================
-function computeTargets(price, atr, vol, changePct) {
-  // Direction follows current move
+// Two price levels in the direction of today's move, 1.5 and 2.5 average daily ranges away.
+function computeTargets(price, atr, changePct) {
+  if (!atr) return null;
   const dir = changePct >= 0 ? 1 : -1;
-
-  // Base targets on ATR (1x and 2x) plus a vol-extension overlay
-  let t1Move, t2Move;
-
-  if (atr && atr > 0) {
-    // ATR-based: T1 = 1.5x ATR, T2 = 2.5x ATR (typical breakout extensions)
-    t1Move = atr * 1.5;
-    t2Move = atr * 2.5;
-  } else if (vol) {
-    // Fall back to vol-derived: 1-week and 2-week 1-sigma move
-    const dailyVol = vol / Math.sqrt(252);
-    t1Move = price * dailyVol * Math.sqrt(5);   // ~1 week
-    t2Move = price * dailyVol * Math.sqrt(10);  // ~2 weeks
-  } else {
-    // Last resort: simple % offsets
-    t1Move = price * 0.05;
-    t2Move = price * 0.10;
-  }
-
-  const t1 = price + dir * t1Move;
-  const t2 = price + dir * t2Move;
-  const t1Pct = (t1Move / price) * 100 * dir;
-  const t2Pct = (t2Move / price) * 100 * dir;
-
+  const t1Move = atr * 1.5, t2Move = atr * 2.5;
   return {
-    t1: t1, t2: t2,
-    t1Pct: t1Pct, t2Pct: t2Pct,
-    direction: dir > 0 ? 'up' : 'down'
+    t1: price + dir * t1Move, t2: price + dir * t2Move,
+    t1Pct: (t1Move / price) * 100 * dir, t2Pct: (t2Move / price) * 100 * dir,
+    direction: dir > 0 ? 'up' : 'down',
   };
-}
-
-// ====================================================================
-// STRATEGY GENERATION (Page 1)
-// ====================================================================
-function nearestStrike(price, offset) {
-  const target = price * (1 + offset);
-  // Round to nearest sensible strike increment
-  let inc = 1;
-  if (price < 25) inc = 0.5;
-  else if (price < 100) inc = 1;
-  else if (price < 250) inc = 2.5;
-  else if (price < 500) inc = 5;
-  else inc = 10;
-  return Math.round(target / inc) * inc;
 }
 
 // ===== EXPIRATION HELPERS =====
 // US equity options expire at market close on Friday (or Thursday if Friday is a holiday).
 // Weeklies are listed for nearly every Friday on liquid names; monthlies are 3rd Friday.
-
-function nextFriday(fromDate, weeksAhead = 0) {
-  const d = new Date(fromDate);
-  const day = d.getDay();
-  // Days until next Friday (day 5)
-  let daysToFriday = (5 - day + 7) % 7;
-  if (daysToFriday === 0) daysToFriday = 7; // if today is Friday, skip to next
-  d.setDate(d.getDate() + daysToFriday + weeksAhead * 7);
-  d.setHours(16, 0, 0, 0);
-  return d;
-}
-
-function thirdFridayOf(year, month /* 0-indexed */) {
-  const d = new Date(year, month, 1, 16, 0, 0, 0);
-  const day = d.getDay();
-  // First Friday: offset from day-of-week
-  const firstFridayDate = 1 + ((5 - day + 7) % 7);
-  const thirdFridayDate = firstFridayDate + 14;
-  return new Date(year, month, thirdFridayDate, 16, 0, 0, 0);
-}
-
-function nextMonthlyExpiration(fromDate) {
-  const d = new Date(fromDate);
-  let monthly = thirdFridayOf(d.getFullYear(), d.getMonth());
-  // If this month's 3rd-Friday has already passed (or is today), jump to next month
-  if (monthly.getTime() <= d.getTime() + 24 * 60 * 60 * 1000) {
-    monthly = thirdFridayOf(d.getFullYear(), d.getMonth() + 1);
-  }
-  return monthly;
-}
-
-// Pick an expiration that gives close to `targetDTE` calendar days.
-// Prefers weeklies if target < 35d, otherwise rolls to a monthly.
-function pickExpiration(targetDTE) {
-  const now = new Date();
-  // Generate candidate Fridays for the next ~3 months
-  const candidates = [];
-  for (let w = 0; w < 14; w++) {
-    candidates.push(nextFriday(now, w));
-  }
-  // Also add the next 3 monthlies (they may already be in the Friday list, but tag them)
-  const monthlies = new Set();
-  let mDate = nextMonthlyExpiration(now);
-  for (let i = 0; i < 3; i++) {
-    monthlies.add(mDate.toDateString());
-    mDate = thirdFridayOf(mDate.getFullYear(), mDate.getMonth() + 1);
-  }
-
-  // Score each candidate: distance from target DTE, prefer monthlies for >= 35 DTE
-  let best = candidates[0];
-  let bestScore = Infinity;
-  for (const c of candidates) {
-    const dte = Math.round((c - now) / (1000 * 60 * 60 * 24));
-    if (dte < 2) continue; // skip same-week if too close
-    const isMonthly = monthlies.has(c.toDateString());
-    const distance = Math.abs(dte - targetDTE);
-    // Monthlies are more liquid — give them a 10% bonus when target >= 35 days
-    const score = distance - (isMonthly && targetDTE >= 35 ? 5 : 0);
-    if (score < bestScore) {
-      bestScore = score;
-      best = c;
-    }
-  }
-  const dte = Math.round((best - now) / (1000 * 60 * 60 * 24));
-  return {
-    date: best,
-    dte,
-    isMonthly: monthlies.has(best.toDateString()),
-  };
-}
-
-function formatExpiration(exp) {
-  // e.g. "Fri Jan 17, 2026 · 45 DTE · Monthly"
-  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const d = exp.date;
-  const dateStr = `${days[d.getDay()]} ${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-  const tag = exp.isMonthly ? 'Monthly' : 'Weekly';
-  return { dateStr, full: `${dateStr} · ${exp.dte} DTE · ${tag}`, tag, dte: exp.dte };
-}
-
-// Maps strategy name → target DTE based on textbook holding windows.
-// Directional debit spreads/long calls want time to work; income trades want fast theta.
-function targetDTEFor(strategyName, vol) {
-  // Higher vol → can use shorter DTE for directional plays (premium more responsive)
-  // Lower vol → need more time for moves to develop
-  const volAdjust = vol ? Math.max(0.6, Math.min(1.4, 0.4 / vol)) : 1.0;
-
-  const baseDTE = {
-    'Long Call':            45,  // give the thesis time, balance theta
-    'Long Put':             45,
-    'Bull Call Spread':     35,  // shorter — defined-risk reduces theta pain
-    'Bear Put Spread':      35,
-    'Long Straddle':        21,  // vol plays decay fast — keep tight
-    'Long Strangle':        28,  // slightly more room than straddle
-    'Iron Condor':          35,  // theta is the whole strategy — 30-45 DTE classic
-    'Cash-Secured Put':     30,  // collect monthly premium, manage at 21 DTE
-  };
-
-  const base = baseDTE[strategyName] || 35;
-  return Math.round(base * volAdjust);
-}
 
 // Classify directional bias for the movers table — keeps strategy generator and movers
 // row indicator in sync. Uses % change as primary, then refines with intraday position
@@ -771,232 +448,6 @@ function bsPrice(isCall, S, K, sigma, daysToExp) {
   return isCall
     ? S * normCDF(d1) - K * normCDF(d2)
     : K * normCDF(-d2) - S * normCDF(-d1);
-}
-
-// Prices every leg, then derives max loss, max gain and breakeven from the strikes,
-// so the numbers always agree with each other (e.g. a spread's loss + gain = its width).
-function priceStrategy(s, spot, sigma, dte) {
-  const strikes = s.legs.map(l => parseFloat(l.strike.replace('$', '')));
-  const net = s.legs.reduce((sum, l, i) =>
-    sum + (l.action === 'BUY' ? 1 : -1) * bsPrice(l.desc === 'Call', spot, strikes[i], sigma, dte), 0);
-  const p = Math.abs(net);
-  const pair = (lo, hi) => `$${lo.toFixed(2)} / $${hi.toFixed(2)}`;
-  const width = strikes.length > 1 ? Math.abs(strikes[0] - strikes[1]) : 0;
-  s.debit = net;
-
-  switch (s.name) {
-    case 'Long Call':
-      s.maxLoss = p; s.maxGain = 'Unlimited'; s.breakeven = strikes[0] + p; break;
-    case 'Long Put':
-      s.maxLoss = p; s.maxGain = strikes[0] - p; s.breakeven = strikes[0] - p; break;
-    case 'Bull Call Spread':
-      s.maxLoss = p; s.maxGain = width - p; s.breakeven = strikes[0] + p; break;
-    case 'Bear Put Spread':
-      s.maxLoss = p; s.maxGain = width - p; s.breakeven = strikes[0] - p; break;
-    case 'Long Straddle':
-    case 'Long Strangle': // legs: call, put
-      s.maxLoss = p; s.maxGain = 'Unlimited'; s.breakeven = pair(strikes[1] - p, strikes[0] + p); break;
-    case 'Iron Condor': { // legs: short put, long put, short call, long call
-      const widest = Math.max(width, Math.abs(strikes[3] - strikes[2]));
-      s.maxLoss = widest - p; s.maxGain = p; s.breakeven = pair(strikes[0] - p, strikes[2] + p); break;
-    }
-    case 'Cash-Secured Put':
-      s.maxLoss = strikes[0] - p; s.maxGain = p; s.breakeven = strikes[0] - p; break;
-  }
-}
-
-function generateStrategies(quote, atr, vol) {
-  const price = quote.c;
-  const changePct = quote.dp || 0;
-  const range = quote.h - quote.l;
-  const rangePct = (range / price) * 100;
-
-  // Bias detection
-  const isBullish = changePct > 1;
-  const isBearish = changePct < -1;
-  const isVolatile = (vol && vol > 0.4) || rangePct > 3;
-  const isQuiet = !isVolatile && Math.abs(changePct) < 0.5;
-
-  // Estimated IV proxy from realized vol (typical IV premium)
-  const ivEst = vol ? Math.min(vol * 1.15, 2) : 0.35;
-  const dailyMove = atr || (price * 0.02);
-
-  const strats = [];
-
-  // 1. LONG CALL (bullish momentum)
-  const lcStrike = nearestStrike(price, 0.02);
-  const lcCost = Math.max(price * ivEst * 0.08, dailyMove * 1.2);
-  strats.push({
-    name: 'Long Call',
-    bias: 'bullish',
-    score: isBullish ? 95 : (isVolatile ? 70 : 55),
-    legs: [
-      { action: 'BUY', desc: 'Call', strike: `$${lcStrike.toFixed(2)}` },
-    ],
-    debit: lcCost,
-    maxLoss: lcCost,
-    maxGain: 'Unlimited',
-    breakeven: lcStrike + lcCost,
-    thesis: isBullish
-      ? `Momentum is firmly to the upside (+${changePct.toFixed(2)}%). Direct upside exposure with defined risk equal to premium paid.`
-      : `Speculative upside positioning. Risk is capped at premium; reward is uncapped above breakeven.`
-  });
-
-  // 2. LONG PUT (bearish)
-  const lpStrike = nearestStrike(price, -0.02);
-  const lpCost = Math.max(price * ivEst * 0.08, dailyMove * 1.2);
-  strats.push({
-    name: 'Long Put',
-    bias: 'bearish',
-    score: isBearish ? 95 : (isVolatile ? 65 : 50),
-    legs: [
-      { action: 'BUY', desc: 'Put', strike: `$${lpStrike.toFixed(2)}` },
-    ],
-    debit: lpCost,
-    maxLoss: lpCost,
-    maxGain: lpStrike - lpCost,
-    breakeven: lpStrike - lpCost,
-    thesis: isBearish
-      ? `Momentum is to the downside (${changePct.toFixed(2)}%). Direct downside exposure with risk capped at premium.`
-      : `Hedge or speculative downside play. Defined risk equal to premium paid.`
-  });
-
-  // 3. BULL CALL SPREAD (defined-risk bullish, lower IV cost)
-  const bcsLong = nearestStrike(price, 0.0);
-  const bcsShort = nearestStrike(price, 0.05);
-  const bcsDebit = (bcsShort - bcsLong) * 0.4;
-  strats.push({
-    name: 'Bull Call Spread',
-    bias: 'bullish',
-    score: isBullish ? 90 : 75,
-    legs: [
-      { action: 'BUY', desc: 'Call', strike: `$${bcsLong.toFixed(2)}` },
-      { action: 'SELL', desc: 'Call', strike: `$${bcsShort.toFixed(2)}` },
-    ],
-    debit: bcsDebit,
-    maxLoss: bcsDebit,
-    maxGain: (bcsShort - bcsLong) - bcsDebit,
-    breakeven: bcsLong + bcsDebit,
-    thesis: `Bullish view with defined risk and reward. Lower cost than long call — sacrifices uncapped upside for cheaper entry. Best when expecting move to ~$${bcsShort.toFixed(2)}.`
-  });
-
-  // 4. BEAR PUT SPREAD
-  const bpsLong = nearestStrike(price, 0.0);
-  const bpsShort = nearestStrike(price, -0.05);
-  const bpsDebit = (bpsLong - bpsShort) * 0.4;
-  strats.push({
-    name: 'Bear Put Spread',
-    bias: 'bearish',
-    score: isBearish ? 90 : 70,
-    legs: [
-      { action: 'BUY', desc: 'Put', strike: `$${bpsLong.toFixed(2)}` },
-      { action: 'SELL', desc: 'Put', strike: `$${bpsShort.toFixed(2)}` },
-    ],
-    debit: bpsDebit,
-    maxLoss: bpsDebit,
-    maxGain: (bpsLong - bpsShort) - bpsDebit,
-    breakeven: bpsLong - bpsDebit,
-    thesis: `Bearish view with defined risk. Cheaper than naked long put because the short leg offsets premium. Best when expecting drop to ~$${bpsShort.toFixed(2)}.`
-  });
-
-  // 5. LONG STRADDLE (volatility play)
-  const straddleStrike = nearestStrike(price, 0);
-  const straddleCost = price * ivEst * 0.16;
-  strats.push({
-    name: 'Long Straddle',
-    bias: 'volatile',
-    score: isVolatile ? 92 : (isQuiet ? 80 : 65),
-    legs: [
-      { action: 'BUY', desc: 'Call', strike: `$${straddleStrike.toFixed(2)}` },
-      { action: 'BUY', desc: 'Put', strike: `$${straddleStrike.toFixed(2)}` },
-    ],
-    debit: straddleCost,
-    maxLoss: straddleCost,
-    maxGain: 'Unlimited',
-    breakeven: `$${(straddleStrike - straddleCost).toFixed(2)} / $${(straddleStrike + straddleCost).toFixed(2)}`,
-    thesis: isVolatile
-      ? `Implied volatility is elevated; expecting a continued large move in either direction. Profits if move exceeds breakeven on either side.`
-      : `Profits from a large move in either direction. Best ahead of binary catalysts (earnings, FDA, Fed).`
-  });
-
-  // 6. STRANGLE (cheaper vol play)
-  const strangleC = nearestStrike(price, 0.04);
-  const strangleP = nearestStrike(price, -0.04);
-  const strangleCost = price * ivEst * 0.10;
-  strats.push({
-    name: 'Long Strangle',
-    bias: 'volatile',
-    score: isVolatile ? 85 : 70,
-    legs: [
-      { action: 'BUY', desc: 'Call', strike: `$${strangleC.toFixed(2)}` },
-      { action: 'BUY', desc: 'Put', strike: `$${strangleP.toFixed(2)}` },
-    ],
-    debit: strangleCost,
-    maxLoss: strangleCost,
-    maxGain: 'Unlimited',
-    breakeven: `$${(strangleP - strangleCost).toFixed(2)} / $${(strangleC + strangleCost).toFixed(2)}`,
-    thesis: `Cheaper than a straddle because both options are out-of-the-money. Requires a larger move to profit but lower upfront cost.`
-  });
-
-  // 7. IRON CONDOR (range-bound)
-  const icCallShort = nearestStrike(price, 0.05);
-  const icCallLong = nearestStrike(price, 0.10);
-  const icPutShort = nearestStrike(price, -0.05);
-  const icPutLong = nearestStrike(price, -0.10);
-  const icCredit = (icCallLong - icCallShort) * 0.3;
-  strats.push({
-    name: 'Iron Condor',
-    bias: 'neutral',
-    score: isQuiet ? 92 : 60,
-    legs: [
-      { action: 'SELL', desc: 'Put', strike: `$${icPutShort.toFixed(2)}` },
-      { action: 'BUY', desc: 'Put', strike: `$${icPutLong.toFixed(2)}` },
-      { action: 'SELL', desc: 'Call', strike: `$${icCallShort.toFixed(2)}` },
-      { action: 'BUY', desc: 'Call', strike: `$${icCallLong.toFixed(2)}` },
-    ],
-    debit: -icCredit,
-    maxLoss: (icCallLong - icCallShort) - icCredit,
-    maxGain: icCredit,
-    breakeven: `$${(icPutShort - icCredit).toFixed(2)} / $${(icCallShort + icCredit).toFixed(2)}`,
-    thesis: isQuiet
-      ? `Price is consolidating with low realized volatility. Collect premium betting price stays in a defined range until expiration.`
-      : `Income strategy for range-bound markets. Sells premium on both sides; profits if price stays between short strikes.`
-  });
-
-  // 8. CASH-SECURED PUT (bullish/income)
-  const cspStrike = nearestStrike(price, -0.05);
-  const cspCredit = price * ivEst * 0.04;
-  strats.push({
-    name: 'Cash-Secured Put',
-    bias: 'bullish',
-    score: isBullish ? 80 : 75,
-    legs: [
-      { action: 'SELL', desc: 'Put', strike: `$${cspStrike.toFixed(2)}` },
-    ],
-    debit: -cspCredit,
-    maxLoss: cspStrike - cspCredit,
-    maxGain: cspCredit,
-    breakeven: cspStrike - cspCredit,
-    thesis: `Get paid to wait. Receive premium upfront; if assigned, you buy stock at a discount to current price. Bullish-to-neutral income strategy.`
-  });
-
-  // Attach a real expiration date to each strategy based on its archetype + vol,
-  // then replace the rough costs above with a model price for that expiration.
-  for (const s of strats) {
-    const targetDTE = targetDTEFor(s.name, vol);
-    const exp = pickExpiration(targetDTE);
-    s.expiration = formatExpiration(exp);
-    s.expirationISO = exp.date.toISOString();
-    s.targetDTE = targetDTE;
-    priceStrategy(s, price, ivEst, exp.dte);
-  }
-
-  // On very cheap stocks the strikes can round together, leaving nothing to trade.
-  const tradeable = strats.filter(s => s.maxLoss > 0 && (typeof s.maxGain !== 'number' || s.maxGain > 0));
-
-  // Sort by score descending
-  tradeable.sort((a, b) => b.score - a.score);
-  return tradeable;
 }
 
 // Universe scanned for the daily pick — keep modest for quota safety

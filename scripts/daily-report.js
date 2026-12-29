@@ -9,19 +9,24 @@
 //
 // REPORT_TO is optional (defaults to GMAIL_USER).
 // FINNHUB_API_KEY is optional and adds earnings dates and headlines.
+// MARKETDATA_TOKEN (or TRADIER_SANDBOX_TOKEN) provides real option quotes. Without one the report has
+// indicators but no trades (except AAPL, which MarketData.app serves free).
 process.env.TZ = 'America/New_York'; // expirations are worked out in market time
 
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-for (const file of ['engine.js', 'report.js']) {
+for (const file of ['engine.js', 'options-data.js', 'strategies.js', 'report.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), { filename: file });
 }
 
 const SEND = process.argv.includes('--send');
 const FORCE = process.argv.includes('--force');
 const FINNHUB_KEY = process.env.FINNHUB_API_KEY;
+const OPTIONS = process.env.TRADIER_SANDBOX_TOKEN
+  ? { provider: 'tradier-sandbox', token: process.env.TRADIER_SANDBOX_TOKEN }
+  : { provider: 'marketdata', token: process.env.MARKETDATA_TOKEN || '' };
 const OUT = 'volatility-desk-report.html';
 const HISTORY_DIR = 'history';
 const HISTORY_BARS = 300; // enough for the 200-day average and one-year volatility rank
@@ -53,9 +58,11 @@ function parseHistory(r) {
   const today = past.length && past[past.length - 1].date === tradeDate ? past.pop() : null;
   const c = m.regularMarketPrice, h = m.regularMarketDayHigh, l = m.regularMarketDayLow;
   const pc = past[past.length - 1].c;
+  // Before the close, today's volume is only part of a day, so leave it out
+  const closed = Date.now() / 1000 >= m.currentTradingPeriod.regular.end || tradeDate !== etDate(new Date());
   return {
     tradeDate,
-    bars: [...past, { date: tradeDate, o: today ? today.o : pc, h, l, c, v: m.regularMarketVolume }],
+    bars: [...past, { date: tradeDate, o: today ? today.o : pc, h, l, c, v: closed ? m.regularMarketVolume : null }],
     quote: { c, d: c - pc, dp: ((c - pc) / pc) * 100, h, l, pc },
   };
 }
@@ -83,18 +90,24 @@ async function getNews(symbol) {
 }
 
 function analyze(symbol, { bars, quote }) {
-  const closes = bars.map(b => b.c);
-  const candles = { h: bars.map(b => b.h), l: bars.map(b => b.l), c: closes };
-  const vol = calcRealizedVol(candles);
-  const ma200info = classifyMA(quote.c, computeMA(closes, 200));
-  const rsiInfo = classifyRSI(computeRSI(closes));
-  return {
-    symbol, name: COMPANY_NAMES[symbol] || symbol, quote, vol, ma200info, rsiInfo,
-    atr: calcATR(candles),
-    bias: classifyBias(quote, vol),
-    ivRank: computeIVRank(closes.slice(-272)), // one year of 20-day windows
-    entry: computeEntrySignal(quote, ma200info, rsiInfo),
-  };
+  const tech = analyzeHistory(bars.map(b => ({ ...b, dateStr: b.date })), quote);
+  return { symbol, name: COMPANY_NAMES[symbol] || symbol, quote, tech, bias: classifyBias(quote, tech && tech.vol) };
+}
+
+async function addOptionChains(tickers) {
+  const failed = [];
+  for (const t of tickers.filter(t => canGetOptions(OPTIONS, t.symbol))) {
+    try {
+      const expiration = pickListedExpiration(await getOptionExpirations(OPTIONS, t.symbol));
+      t.chain = expiration && await getOptionChainFor(OPTIONS, t.symbol, expiration, t.quote.c, t.tech && t.tech.vol);
+      if (!t.chain) failed.push(t.symbol);
+    } catch (e) {
+      failed.push(t.symbol);
+      console.warn(`${t.symbol} options: ${e.message}`);
+    }
+    await sleep(OPTION_PROVIDERS[OPTIONS.provider].pauseMs);
+  }
+  return failed;
 }
 
 // [[date, open, high, low, close, volume], ...], oldest first
@@ -143,6 +156,9 @@ async function collect() {
 
   const notes = [];
   if (missing.length) notes.push(`No data today for: ${missing.join(', ')}.`);
+  const noOptions = await addOptionChains(tickers);
+  if (noOptions.length) notes.push(`No option quotes today for: ${noOptions.join(', ')}.`);
+  if (!OPTIONS.token) notes.push('Only AAPL has trades, because no option data key is set.');
   if (FINNHUB_KEY) {
     let failed = 0;
     for (const t of tickers) {
@@ -153,7 +169,7 @@ async function collect() {
   } else {
     notes.push('Earnings dates and headlines are missing because no Finnhub key is set.');
   }
-  return { generatedAt: new Date(), source: FINNHUB_KEY ? 'Yahoo Finance and Finnhub' : 'Yahoo Finance', notes, outlook, tickers };
+  return { generatedAt: new Date(), source: ['Yahoo Finance', FINNHUB_KEY && 'Finnhub', OPTION_PROVIDERS[OPTIONS.provider].label].filter(Boolean).join(', '), notes, outlook, tickers };
 }
 
 async function send(data, report) {

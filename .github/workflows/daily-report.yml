@@ -31,6 +31,8 @@ jobs:
       - run: node scripts/daily-report.js ${{ (github.event_name == 'schedule' || inputs.send) && '--send' || '' }} ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
         env:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}
+          TRADIER_SANDBOX_TOKEN: ${{ secrets.TRADIER_SANDBOX_TOKEN }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           REPORT_TO: ${{ secrets.REPORT_TO }}

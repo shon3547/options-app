@@ -2327,6 +2327,14 @@
     border: 1px solid var(--line);
     margin-bottom: 28px;
   }
+  .tech-dash.tech-more { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .tech-dash#tech-more { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 720px) { .tech-dash#tech-more { grid-template-columns: repeat(2, 1fr); } }
+  .tech-more .tech-cell { padding: 14px 16px; }
+  .tech-more .tech-primary { font-size: 20px; }
+  .leg-price { color: var(--ink-dim); font-size: 11px; font-weight: 400; margin-right: 12px; }
+  .modal label { display: block; margin: 14px 0 6px; font-size: 11px; color: var(--ink-dim); }
+  .modal select { width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--line-bright); padding: 12px; font: inherit; }
   .tech-cell {
     background: var(--bg-card);
     padding: 18px 20px;
@@ -3369,10 +3377,10 @@
       <div class="page-head">
         <div>
           <h1 class="page-title">Find the <em>big movers</em>.<br /><strong>Trade them with intent.</strong></h1>
-          <div class="page-subtitle">Real-time options strategies · Powered by Finnhub</div>
+          <div class="page-subtitle">15 strategies priced from real option quotes</div>
         </div>
         <div class="page-meta">
-          <span class="big" id="strat-count">8</span>
+          <span class="big" id="strat-count">15</span>
           Strategies <span class="live-pill paused" id="live-pill">Idle</span>
         </div>
       </div>
@@ -3466,7 +3474,7 @@
             <div class="status-pill neutral" id="tc-ma-status">—</div>
           </div>
           <div class="tech-cell" id="tc-entry">
-            <div class="tech-label"><span class="icon">▶</span>Entry Signal</div>
+            <div class="tech-label"><span class="icon">▶</span>Stock Buy Signal</div>
             <div class="entry-action wait" id="tc-entry-action">—</div>
             <div class="tech-sub" id="tc-entry-sub">Awaiting data…</div>
           </div>
@@ -3477,6 +3485,8 @@
             <div class="status-pill neutral" id="tc-rsi-status">—</div>
           </div>
         </div>
+        <div class="tech-dash tech-more" id="tech-more"></div>
+        <div class="tech-dash tech-more" id="options-read" style="display:none"></div>
       </div>
 
       <div class="section-head">
@@ -3489,7 +3499,7 @@
       <div id="strategy-output">
         <div class="empty-state">
           <div class="empty-state-mark">∅</div>
-          <div class="empty-state-text">Enter a ticker to generate live strategies</div>
+          <div class="empty-state-text">Enter a ticker to price strategies from real option quotes</div>
         </div>
       </div>
 
@@ -3682,11 +3692,17 @@
               <option>Long Put</option>
               <option>Bull Call Spread</option>
               <option>Bear Put Spread</option>
+              <option>Bull Put Spread</option>
+              <option>Bear Call Spread</option>
               <option>Long Straddle</option>
               <option>Long Strangle</option>
               <option>Iron Condor</option>
+              <option>Iron Butterfly</option>
+              <option>Call Butterfly</option>
               <option>Cash-Secured Put</option>
               <option>Covered Call</option>
+              <option>Protective Put</option>
+              <option>Collar</option>
               <option>Stock (Long)</option>
               <option>Stock (Short)</option>
               <option>Other</option>
@@ -3736,7 +3752,7 @@
 
     <div class="disclosure">
       <strong>Disclosure &amp; Data Sources</strong>
-      Volatility Desk surfaces options strategies, price targets, market outlook, and technical signals generated from real-time market data via the Finnhub API, supplemented with daily price history from Yahoo Finance, saved after each market close (with Stooq as a fallback for unlisted tickers), for moving average, RSI, IV Rank, and multi-timeframe chart calculations. <strong>Probability of Profit (POP)</strong>, <strong>Greeks</strong> (Delta/Theta/Vega), and the <strong>P&amp;L diagram</strong> on strategy cards are computed from Black-Scholes assumptions (zero rates and dividends) using estimated IV from realized volatility — not broker-quoted IV per contract. They are statistical heuristics, not predictions. <strong>Earnings dates</strong> come from Finnhub's free calendar endpoint and are used to flag IV-elevation windows. <strong>Implied Volatility (IV)</strong> shown is estimated from realized vol; true per-contract IV requires Finnhub's paid options tier or another provider. <strong>Full Option Chain</strong> requires Finnhub's paid tier. <strong>Watchlist</strong> and <strong>Journal</strong> entries are stored locally on this device only — they never leave your browser. The journal does not connect to your broker; it tracks what you manually log. Options trading involves substantial risk of loss and is not suitable for every investor. Nothing on this page is investment advice. Verify all data with your broker before trading.
+      Stock quotes, news and earnings dates come from Finnhub. Indicators use daily price history from Yahoo Finance, saved after each market close, with Stooq as a fallback for unlisted tickers. Option quotes come from the provider you connect: trades are priced buying at the ask and selling at the bid, and each screen shows when the quotes were taken. <strong>Greeks and implied volatility</strong> come from the provider, or are worked out from the real bid and ask if it leaves them out. <strong>Chance of profit</strong>, <strong>Fit</strong>, <strong>Trend</strong> and the <strong>stock buy signal</strong> are calculations based on that data. They are not predictions. <strong>This app cannot place trades.</strong> Buy and Sell describe the parts of a strategy. <strong>Watchlist</strong> and <strong>Journal</strong> entries are stored locally on this device only — they never leave your browser. The journal does not connect to your broker; it tracks what you manually log. Options trading involves substantial risk of loss and is not suitable for every investor. Nothing on this page is investment advice. Verify all data with your broker before trading.
     </div>
 
   </main>
@@ -3778,18 +3794,28 @@
 <!-- API KEY MODAL -->
 <div class="modal-bg" id="modal-bg">
   <div class="modal">
-    <h2>Connect Finnhub</h2>
-    <p>Paste your Finnhub API key to enable live quotes. A free key is available at <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a>. The key is saved locally on this device only (never sent anywhere except to the Finnhub API) so you won't need to re-enter it next time.</p>
+    <h2>Connect your data</h2>
+    <p><strong>Stock prices.</strong> Paste your Finnhub API key to enable live quotes. A free key is available at <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a>. The key is saved locally on this device only (never sent anywhere except to the Finnhub API) so you won't need to re-enter it next time.</p>
     <input type="text" id="api-key-input" placeholder="d0xxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+    <p style="margin-top:20px"><strong>Option prices.</strong> Real bid and ask quotes need a provider account. <a href="https://www.marketdata.app/pricing/" target="_blank" rel="noopener">MarketData.app</a> sells data only. This app shows trade ideas and cannot place trades.</p>
+    <label for="options-provider">Provider</label>
+    <select id="options-provider">
+      <option value="marketdata">MarketData.app</option>
+      <option value="tradier-sandbox">Tradier sandbox (15 min delayed)</option>
+    </select>
+    <label for="options-token">Access token</label>
+    <input type="password" id="options-token" autocomplete="off" />
     <div class="modal-actions">
       <button class="btn-secondary" id="modal-clear">Clear</button>
       <button class="btn-secondary" id="modal-cancel">Cancel</button>
-      <button class="btn-primary" id="modal-save">Save Key</button>
+      <button class="btn-primary" id="modal-save">Save</button>
     </div>
   </div>
 </div>
 
 <script src="engine.js"></script>
+<script src="options-data.js"></script>
+<script src="strategies.js"></script>
 <script src="report.js"></script>
 <script>
 // ====================================================================
@@ -3862,17 +3888,6 @@ async function getProfile(symbol) {
   } catch { return null; }
 }
 
-async function getCandles(symbol, resolution = 'D', days = 30) {
-  // Finnhub candles need a paid plan, so use the saved daily history when there is some
-  const saved = resolution === 'D' ? await getSavedHistory(symbol) : null;
-  if (saved) {
-    const recent = saved.slice(-days);
-    return { s: 'ok', h: recent.map(b => b.h), l: recent.map(b => b.l), c: recent.map(b => b.c) };
-  }
-  const to = Math.floor(Date.now() / 1000);
-  const from = to - days * 24 * 60 * 60;
-  return finnhubFetch(`/stock/candle?symbol=${encodeURIComponent(symbol)}&resolution=${resolution}&from=${from}&to=${to}`);
-}
 
 async function searchSymbols(query) {
   if (!query || query.length < 1) return { count: 0, result: [] };
@@ -3886,9 +3901,6 @@ async function getCompanyNews(symbol, daysBack = 7) {
   return finnhubFetch(`/company-news?symbol=${encodeURIComponent(symbol)}&from=${fmt(from)}&to=${fmt(today)}`);
 }
 
-async function getOptionChain(symbol) {
-  return finnhubFetch(`/stock/option-chain?symbol=${encodeURIComponent(symbol)}`);
-}
 
 // Earnings calendar — looks up next earnings date for a symbol within the next 90 days
 async function getEarningsCalendar(symbol) {
@@ -3929,25 +3941,13 @@ function getSavedHistory(symbol) {
   return savedHistory.get(symbol);
 }
 
-// Closes with today's live price as the last one, so indicators match the quote on screen.
-async function getClosesWithLive(symbol, quote, days) {
-  const bars = await getStooqHistoryFull(symbol, days);
-  if (!bars) return null;
-  const closes = bars.map(b => b.c);
-  if (!quote.t) return closes;
-  const quoteDate = new Date(quote.t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-  const lastDate = bars[bars.length - 1].dateStr;
-  if (quoteDate === lastDate) closes[closes.length - 1] = quote.c;
-  else if (quoteDate > lastDate) closes.push(quote.c);
-  return closes;
+// Real indicators for a ticker from its daily price history, or null when there is none.
+async function getTech(symbol, quote) {
+  const tech = analyzeHistory(await getStooqHistoryFull(symbol, 300), quote);
+  techCache.set(symbol, tech);
+  return tech;
 }
 
-async function getStooqHistory(symbol, days = 220) {
-  // Backward-compat wrapper that returns just close prices.
-  const bars = await getStooqHistoryFull(symbol, days);
-  if (!bars) return null;
-  return bars.map(b => b.c);
-}
 
 // Returns array of OHLCV bars: [{ t: unix_seconds, dateStr: 'YYYY-MM-DD', o, h, l, c, v }, ...]
 // Chronological order (oldest first). Each entry corresponds to a real trading date from Stooq.
@@ -4569,10 +4569,13 @@ function updateQuoteInPlace(quote, prevPrice) {
   }
 }
 
-function renderStrategies(strats, context = {}) {
-  // context: { spot, sigma } — used for POP, Greeks, and P&L. Optional.
-  const { spot, sigma } = context;
+// The real quote each leg is priced at: the ask when buying, the bid when selling
+function legPriceHtml(l) {
+  if (l.isStock) return '';
+  return `<span class="leg-price" title="Bid ${l.bid.toFixed(2)}, ask ${l.ask.toFixed(2)}">${l.action === 'BUY' ? 'ask' : 'bid'} $${l.price.toFixed(2)}</span>`;
+}
 
+function renderStrategies(strats, spot) {
   const html = strats.map(s => {
     const debitStr = s.debit < 0
       ? `<span class="bull">+$${Math.abs(s.debit).toFixed(2)}</span> credit`
@@ -4580,14 +4583,8 @@ function renderStrategies(strats, context = {}) {
     const gainStr = typeof s.maxGain === 'number' ? `$${s.maxGain.toFixed(2)}` : s.maxGain;
     const beStr = typeof s.breakeven === 'number' ? `$${s.breakeven.toFixed(2)}` : s.breakeven;
 
-    // Compute POP and Greeks if we have spot + sigma + DTE
-    let popInfo = null, greeks = null, pnlSvg = '';
-    if (spot && sigma && s.targetDTE) {
-      const pop = computePOP(s, spot, sigma, s.targetDTE);
-      popInfo = classifyPOP(pop);
-      greeks = aggregateStrategyGreeks(s, spot, sigma, s.targetDTE);
-      pnlSvg = renderPnLDiagram(s, spot);
-    }
+    const popInfo = classifyPOP(s.pop), greeks = s.greeks;
+    const pnlSvg = renderPnLDiagram(s, spot);
 
     // === DELTA CALLOUT (prominent block) ===
     let deltaCalloutHtml = '';
@@ -4628,7 +4625,7 @@ function renderStrategies(strats, context = {}) {
     if (popInfo || greeks) {
       const parts = [];
       if (popInfo) {
-        parts.push(`<span class="metric-pill pop ${popInfo.class}" title="Probability the trade is profitable at expiration based on estimated IV"><span class="num">${popInfo.pct.toFixed(0)}%</span> POP</span>`);
+        parts.push(`<span class="metric-pill pop ${popInfo.class}" title="Chance of finishing in profit, using the volatility these options are trading at"><span class="num">${popInfo.pct.toFixed(0)}%</span> POP</span>`);
       }
       if (greeks) {
         const thetaClass = greeks.theta >= 0 ? 'pos' : '';
@@ -4668,7 +4665,7 @@ function renderStrategies(strats, context = {}) {
         <div class="leg">
           <span class="leg-action ${l.action.toLowerCase()}">${l.action}</span>
           <span class="leg-desc">${l.desc}</span>
-          <span class="leg-strike">${l.strike}</span>
+          <span class="leg-strike">${legPriceHtml(l)}${l.strike}</span>
           ${legDeltaHtml}
         </div>
       `;
@@ -4707,7 +4704,7 @@ function renderStrategies(strats, context = {}) {
             <div class="sc-stat-val bull">${gainStr}</div>
           </div>
         </div>
-        <div class="sc-thesis"><strong style="color:var(--ink-dim);font-style:normal">Breakeven:</strong> ${beStr}<br />${s.thesis}</div>
+        <div class="sc-thesis"><strong style="color:var(--ink-dim);font-style:normal">Breakeven:</strong> ${beStr} · <strong style="color:var(--ink-dim);font-style:normal">Fit:</strong> ${s.score}/100<br />${s.thesis}${s.wideQuotes ? '<br /><span style="color:var(--warn)">Wide gap between bid and ask. Use a limit order.</span>' : ''}</div>
       </div>
     `;
   }).join('');
@@ -4725,86 +4722,73 @@ function renderStrategies(strats, context = {}) {
 async function findOptionOfTheDay() {
   const loading = document.getElementById('ootd-loading');
   const content = document.getElementById('ootd-content');
-
+  const say = (msg, color = 'ink-dim') => {
+    content.style.display = 'none';
+    loading.style.display = '';
+    loading.innerHTML = `<span style="color:var(--${color})"></span>`;
+    loading.firstChild.textContent = msg;
+  };
   if (!state.apiKey) {
-    loading.innerHTML = `<span style="color:var(--ink-dim)">⚙ Add your Finnhub API key to surface today's pick.</span>`;
+    say("⚙ Add your Finnhub API key to surface today's pick.");
     return;
   }
 
-  let candidates = [];
-  // Reuse moversData if a recent scan has more depth, otherwise fetch fresh quotes
-  const sourcePool = (state.moversData && state.moversData.length >= 8)
-    ? state.moversData.slice(0, 25)
-    : null;
-
   try {
-    if (sourcePool) {
-      // Use existing scan data — we already have prices, atr, vol
-      candidates = sourcePool.map(r => ({
+    let candidates = [];
+    if (state.moversData.length >= 8) {
+      candidates = state.moversData.map(r => ({
         symbol: r.symbol,
-        quote: { c: r.price, d: r.change, dp: r.changePct, h: r.high, l: r.low, pc: r.price - r.change, o: r.price - r.change, t: r.t },
-        atr: r.atr,
-        vol: r.vol,
+        quote: { c: r.price, d: r.change, dp: r.changePct, h: r.high, l: r.low, t: r.t },
+        tech: techCache.get(r.symbol),
       }));
     } else {
-      // Fetch quotes for the OOTD universe in chunks
       const CHUNK = 8;
       for (let i = 0; i < OOTD_UNIVERSE.length; i += CHUNK) {
-        const chunk = OOTD_UNIVERSE.slice(i, i + CHUNK);
-        const results = await Promise.all(chunk.map(async sym => {
+        const results = await Promise.all(OOTD_UNIVERSE.slice(i, i + CHUNK).map(async symbol => {
           try {
-            const q = await getQuote(sym);
-            if (!q || !q.c) return null;
-            const bars = await getSavedHistory(sym);
-            const candles = bars && { h: bars.map(b => b.h), l: bars.map(b => b.l), c: bars.map(b => b.c) };
-            return { symbol: sym, quote: q, atr: calcATR(candles), vol: calcRealizedVol(candles) };
-          } catch { return null; }
+            const quote = await getQuote(symbol);
+            return quote && quote.c ? { symbol, quote, tech: await getTech(symbol, quote) } : null;
+          } catch (e) {
+            if (e.message === 'BAD_KEY') throw e;
+            return null;
+          }
         }));
         candidates.push(...results.filter(Boolean));
-        if (i + CHUNK < OOTD_UNIVERSE.length) await new Promise(r => setTimeout(r, 250));
       }
     }
+    candidates = candidates.filter(c => c.tech)
+      .sort((a, b) => opportunityScore(b.tech, b.quote) - opportunityScore(a.tech, a.quote));
+    if (!candidates.length) throw new Error('No price data for any candidate');
 
-    if (candidates.length === 0) {
-      throw new Error('No data for any candidates');
+    const best = candidates[0];
+    if (!canGetOptions(optionsCfg, best.symbol)) {
+      say(`${best.symbol} has the strongest trend today (${best.tech.trend.label.toLowerCase()}, ${signedPct(best.quote.dp || 0)}). Connect option prices under API Key to see a real trade for it.`);
+      return;
     }
-
-    // For each candidate, generate strategies and pick the best.
-    // Composite score = strategy.score (fit) × |% move| × range factor.
-    // This captures "big mover with a high-fit setup."
-    let bestPick = null;
-    let bestScore = -Infinity;
-
-    for (const c of candidates) {
-      const strats = generateStrategies(c.quote, c.atr, c.vol);
-      const top = strats[0]; // already sorted by score desc
-      const movePct = Math.abs(c.quote.dp || 0);
-      const rangePct = c.quote.h && c.quote.l ? ((c.quote.h - c.quote.l) / c.quote.c) * 100 : 0;
-      // Composite: weight strategy fit heavily, then reward movement and intraday range
-      const composite = top.score * (1 + movePct * 0.15) * (1 + rangePct * 0.05);
-      if (composite > bestScore) {
-        bestScore = composite;
-        bestPick = { ...c, strategy: top, allStrats: strats, movePct, rangePct, composite };
-      }
+    // Take the strongest ticker whose options have usable quotes
+    for (const c of candidates.slice(0, 3)) {
+      const expiration = pickListedExpiration(await getOptionExpirations(optionsCfg, c.symbol));
+      const chain = expiration && await getOptionChainFor(optionsCfg, c.symbol, expiration, c.quote.c, c.tech.vol);
+      const strategy = chain && buildStrategies(chain, c.tech)[0];
+      if (!strategy) continue;
+      const pick = {
+        ...c, strategy, chain, candidates: candidates.length,
+        movePct: Math.abs(c.quote.dp || 0), rangePct: ((c.quote.h - c.quote.l) / c.quote.c) * 100,
+      };
+      renderOOTD(pick);
+      maybeNotifyOOTD(pick);
+      return;
     }
-
-    if (!bestPick) {
-      throw new Error('Could not score any candidates');
-    }
-
-    renderOOTD(bestPick);
-    maybeNotifyOOTD(bestPick);
+    say('No candidate has usable option quotes right now.');
   } catch (e) {
-    loading.innerHTML = `<span style="color:var(--bear)">✗ ${e.message}</span>`;
-    if (e.message === 'BAD_KEY' || e.message === 'NO_KEY') {
-      handleApiError(e, 'strategies');
-    }
+    say(`✗ ${e.message}`, 'bear');
+    if (e.message === 'BAD_KEY') handleApiError(e, 'strategies');
   }
 }
 
 // Populates the OOTD signals row after async tech-data load
 function populateOOTDSignals(techData) {
-  const { ma200info, rsiInfo, entry, ivRank } = techData;
+  const { ma200info, rsiInfo, entry, volRank: ivRank } = techData;
 
   const entryEl = document.getElementById('ootd-sig-entry');
   const priceEl = document.getElementById('ootd-sig-price');
@@ -4850,7 +4834,7 @@ function populateOOTDSignals(techData) {
       ivEl.className = `sig-val ${ivRank.status === 'high' ? 'bear' : ivRank.status === 'medium' ? 'warn' : 'bull'}`;
       ivEl.style.color = '';
       ivEl.style.fontSize = '';
-      ivEl.textContent = `${labelText} · ${Math.round(ivRank.rank)}${ivRank.estimated ? ' (est.)' : ''}`;
+      ivEl.textContent = `${labelText} · ${Math.round(ivRank.rank)}`;
     } else {
       ivEl.className = 'sig-val';
       ivEl.style.color = 'var(--ink-faint)';
@@ -4868,10 +4852,6 @@ async function renderOOTD(pick) {
   const isUp = (q.d || q.dp || 0) >= 0;
   const name = COMPANY_NAMES[pick.symbol] || pick.symbol;
 
-  // Use cached tech data if available; otherwise we'll fill it in async after render.
-  const cachedTech = techCache.get(pick.symbol) || { ma200info: null, rsiInfo: null, entry: null };
-  const { ma200info, rsiInfo, entry } = cachedTech;
-
   // Format strategy values
   const debitStr = s.debit < 0
     ? `+$${Math.abs(s.debit).toFixed(2)} cr`
@@ -4884,7 +4864,7 @@ async function renderOOTD(pick) {
   const headlines = {
     bullish: ['Catch the breakout', 'Ride the move', 'Lean into strength'],
     bearish: ['Fade the rally', 'Press the weakness', 'Hedge the downside'],
-    volatile: ['Trade the chop', 'Sell uncertainty short', 'Capture the swing'],
+    volatile: ['Trade the chop', 'Expect a big move', 'Capture the swing'],
     neutral: ['Collect the premium', 'Profit from the pause', 'Sell the silence'],
   };
   const phrasePool = headlines[s.bias] || ['The setup'];
@@ -4938,7 +4918,7 @@ async function renderOOTD(pick) {
             <div class="leg">
               <span class="leg-action ${l.action.toLowerCase()}">${l.action}</span>
               <span class="leg-desc">${l.desc}</span>
-              <span class="leg-strike">${l.strike}</span>
+              <span class="leg-strike">${legPriceHtml(l)}${l.strike}</span>
             </div>
           `).join('')}
         </div>
@@ -4965,18 +4945,18 @@ async function renderOOTD(pick) {
     </div>
 
     <div class="ootd-footer">
-      <span>Selected from ${OOTD_UNIVERSE.length} large-cap candidates · Move ${pick.movePct.toFixed(2)}% · Range ${pick.rangePct.toFixed(2)}%</span>
+      <span>Strongest of ${pick.candidates} tickers · ${pick.chain.source} quotes from ${quoteTime(pick.chain.asOf)} · Move ${pick.movePct.toFixed(2)}% · Range ${pick.rangePct.toFixed(2)}%</span>
       <button class="ootd-footer-action" id="ootd-analyze-btn" data-symbol="${pick.symbol}">Full Analysis →</button>
     </div>
 
     <div style="padding: 0 28px 22px" id="ootd-signals-wrap">
       <div class="ootd-signals" id="ootd-signals-grid">
         <div class="sig">
-          <div class="sig-label">Entry Signal</div>
+          <div class="sig-label">Stock Buy Signal</div>
           <div class="sig-val" id="ootd-sig-entry"><span class="loading"></span></div>
         </div>
         <div class="sig">
-          <div class="sig-label">Entry Price</div>
+          <div class="sig-label">Stock Buy Price</div>
           <div class="sig-val accent" id="ootd-sig-price">—</div>
         </div>
         <div class="sig">
@@ -4988,49 +4968,14 @@ async function renderOOTD(pick) {
           <div class="sig-val" id="ootd-sig-rsi" style="color:var(--ink-faint);font-size:11px">Loading…</div>
         </div>
         <div class="sig">
-          <div class="sig-label">IV Rank</div>
+          <div class="sig-label">Volatility Rank</div>
           <div class="sig-val" id="ootd-sig-iv" style="color:var(--ink-faint);font-size:11px">Loading…</div>
         </div>
       </div>
     </div>
   `;
 
-  // If we have cached tech data, populate signals immediately. Otherwise fetch async.
-  if (cachedTech.entry || cachedTech.ma200info || cachedTech.rsiInfo) {
-    populateOOTDSignals(cachedTech);
-  } else {
-    // Async fetch — show loading then update when done
-    (async () => {
-      try {
-        const closes = await getClosesWithLive(pick.symbol, q, 270);
-        let ma200info = null, rsiInfo = null, ivRank = null;
-        if (closes && closes.length >= 200) {
-          ma200info = classifyMA(q.c, computeMA(closes, 200));
-          rsiInfo = classifyRSI(computeRSI(closes, 14));
-        } else if (closes && closes.length >= 50) {
-          rsiInfo = classifyRSI(computeRSI(closes, 14));
-        }
-        if (closes && closes.length >= 252) {
-          ivRank = computeIVRank(closes);
-        }
-        if (!ivRank) {
-          const rv = closes && closes.length >= 20 ? rollingRealizedVol(closes, 20) : null;
-          ivRank = estimateIVRankFromRange(q, rv);
-        }
-        if (!rsiInfo) rsiInfo = classifyRSI(intradayRSIProxy(q));
-        const newEntry = computeEntrySignal(q, ma200info, rsiInfo);
-        const techData = { ma200info, rsiInfo, entry: newEntry, ivRank };
-        techCache.set(pick.symbol, techData);
-        populateOOTDSignals(techData);
-      } catch (e) {
-        // On total failure, still show entry signal based on intraday-only data
-        const rsiInfo = classifyRSI(intradayRSIProxy(q));
-        const entry = computeEntrySignal(q, null, rsiInfo);
-        const ivRank = estimateIVRankFromRange(q, null);
-        populateOOTDSignals({ ma200info: null, rsiInfo, entry, ivRank });
-      }
-    })();
-  }
+  populateOOTDSignals(pick.tech);
 
   loading.style.display = 'none';
   content.style.display = 'block';
@@ -5045,6 +4990,12 @@ async function renderOOTD(pick) {
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 100);
   });
+}
+
+function targetHtml(r, key) {
+  if (!r.targets) return 'n/a';
+  const pct = r.targets[key + 'Pct'];
+  return `$${r.targets[key].toFixed(2)}<span class="pct">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</span>`;
 }
 
 function renderMovers(rows) {
@@ -5106,20 +5057,18 @@ function renderMovers(rows) {
         <div class="mt-volume col-vol">${r.range.toFixed(2)}%</div>
         <div class="col-bias"><span class="mt-bias ${bias.tag}">${bias.label}</span></div>
         <div class="mt-target ${targetT1Class} col-t1">
-          $${r.targets.t1.toFixed(2)}
-          <span class="pct">${r.targets.t1Pct >= 0 ? '+' : ''}${r.targets.t1Pct.toFixed(2)}%</span>
+          ${targetHtml(r, 't1')}
         </div>
         <div class="mt-target ${targetT2Class} col-t2">
-          $${r.targets.t2.toFixed(2)}
-          <span class="pct">${r.targets.t2Pct >= 0 ? '+' : ''}${r.targets.t2Pct.toFixed(2)}%</span>
+          ${targetHtml(r, 't2')}
         </div>
         <div class="col-act"><button class="mt-action" data-symbol="${r.symbol}">Strats →</button></div>
         <div class="mt-extras">
           <span class="mt-bias ${bias.tag}">${bias.label}</span>
           <span class="ex-label">T1</span>
-          <span class="ex-target ${targetT1Class}">$${r.targets.t1.toFixed(2)}<span class="pct">${r.targets.t1Pct >= 0 ? '+' : ''}${r.targets.t1Pct.toFixed(2)}%</span></span>
+          <span class="ex-target ${targetT1Class}">${targetHtml(r, 't1')}</span>
           <span class="ex-label">T2</span>
-          <span class="ex-target ${targetT2Class}">$${r.targets.t2.toFixed(2)}<span class="pct">${r.targets.t2Pct >= 0 ? '+' : ''}${r.targets.t2Pct.toFixed(2)}%</span></span>
+          <span class="ex-target ${targetT2Class}">${targetHtml(r, 't2')}</span>
         </div>
       </div>
     `;
@@ -5213,35 +5162,22 @@ async function runAnalysis(symbol) {
   document.getElementById('analyze-btn').disabled = true;
 
   try {
-    // Quote is required. Profile and candles are optional (candles are premium on Finnhub).
     const quote = await getQuote(symbol);
 
     if (!quote || quote.c === 0 || quote.c == null) {
       throw new Error(`Symbol "${symbol}" not found or returned no data. Verify the ticker is valid.`);
     }
 
-    // These are best-effort — failures are silent and we degrade gracefully.
-    const [profile, candles] = await Promise.all([
+    const [profile, tech] = await Promise.all([
       getProfile(symbol).catch(() => null),
-      getCandles(symbol, 'D', 30).catch(() => null)
+      getTech(symbol, quote).catch(() => null),
     ]);
 
     state.currentQuote = quote;
     state.currentSymbol = symbol;
 
-    const atr = candles && candles.s === 'ok' ? calcATR(candles) : null;
-    const vol = candles && candles.s === 'ok' ? calcRealizedVol(candles) : null;
-
     renderQuote(symbol, quote, profile);
-    const strats = generateStrategies(quote, atr, vol);
-    // Pass spot + estimated sigma for POP, Greeks, and P&L diagrams.
-    // Use realized vol if we have it; otherwise estimate from intraday range.
-    let sigma = vol;
-    if (!sigma) {
-      const rangePct = quote.h && quote.l && quote.c ? (quote.h - quote.l) / quote.c : 0.02;
-      sigma = Math.max(0.15, rangePct * Math.sqrt(252));
-    }
-    renderStrategies(strats, { spot: quote.c, sigma });
+    renderTechDashboard(tech, quote);
 
     // Initialize chart with the current price as the first tick
     state.chartTicks = [{ t: Date.now() / 1000, p: quote.c }];
@@ -5257,19 +5193,12 @@ async function runAnalysis(symbol) {
     showChart(symbol);
     renderChart();
 
-    let footer = `Updated ${new Date().toLocaleTimeString()}`;
-    if (atr) footer += ` · ATR $${atr.toFixed(2)}`;
-    if (vol) footer += ` · σ ${(vol * 100).toFixed(1)}%`;
-    if (!candles || candles.s !== 'ok') footer += ' · candles unavailable (premium endpoint)';
-    document.getElementById('strat-update').textContent = footer;
-
     // Start real-time polling for this symbol
     startRealtimePolling();
 
-    // Load news, tech analysis, option chain, and earnings in parallel (don't block strategy display)
+    // Load news, options and earnings in parallel
     loadNews(symbol);
-    runTechAnalysis(symbol, quote);
-    loadOptionChain(symbol, quote.c);
+    loadOptions(symbol, quote, tech);
     loadEarningsContext(symbol);
   } catch (e) {
     handleApiError(e, 'strategies');
@@ -5313,7 +5242,6 @@ async function runScan() {
   try {
     const results = [];
     let progress = 0;
-    let candlesAvailable = true; // becomes false if first call returns 403
     // Throttle to respect Finnhub free tier (60/min) — process in chunks of 8 with small delay
     const CHUNK = 8;
     for (let i = 0; i < symbols.length; i += CHUNK) {
@@ -5322,21 +5250,9 @@ async function runScan() {
         try {
           const q = await getQuote(sym);
           if (!q || !q.c) return null;
-          // Skip candle calls entirely once we know they're not allowed (saves quota)
-          let atr = null, vol = null;
-          if (candlesAvailable || await getSavedHistory(sym)) {
-            try {
-              const candles = await getCandles(sym, 'D', 30);
-              if (candles && candles.s === 'ok') {
-                atr = calcATR(candles);
-                vol = calcRealizedVol(candles);
-              }
-            } catch (err) {
-              if (err.message === 'FORBIDDEN') candlesAvailable = false;
-              // ignore other errors — quote is enough
-            }
-          }
-          const targets = computeTargets(q.c, atr, vol, q.dp || 0);
+          const tech = await getTech(sym, q).catch(() => null);
+          const atr = tech && tech.atr, vol = tech && tech.vol;
+          const targets = computeTargets(q.c, atr, q.dp || 0);
           const bias = classifyBias(q, vol);
           return {
             symbol: sym,
@@ -5372,7 +5288,6 @@ async function runScan() {
 
     renderMovers(results);
     let footer = `Updated ${new Date().toLocaleTimeString()} · ${results.length}/${symbols.length} symbols`;
-    if (!candlesAvailable) footer += ' · using vol-fallback targets (candles are premium)';
     document.getElementById('movers-update').textContent = footer;
 
     // Notify on top 3 movers (deduplicated by date+symbols+rounded-pct)
@@ -6249,7 +6164,7 @@ function startMoversPolling() {
             existing.range = q.h && q.l ? ((q.h - q.l) / q.c) * 100 : 0;
             existing.high = q.h;
             existing.low = q.l;
-            existing.targets = computeTargets(q.c, existing.atr, existing.vol, q.dp || 0);
+            existing.targets = computeTargets(q.c, existing.atr, q.dp || 0);
             existing.bias = classifyBias(q, existing.vol);
             existing._prevPrice = prevPrice;
             updated.push(sym);
@@ -6427,8 +6342,10 @@ async function addOrFocusMoverSymbol(symbol) {
       showAlert('movers', `✗ Symbol "${symbol}" not found.`);
       return;
     }
-    const targets = computeTargets(q.c, null, null, q.dp || 0);
-    const bias = classifyBias(q, null);
+    const tech = await getTech(symbol, q).catch(() => null);
+    const atr = tech && tech.atr, vol = tech && tech.vol;
+    const targets = computeTargets(q.c, atr, q.dp || 0);
+    const bias = classifyBias(q, vol);
     const newRow = {
       symbol,
       price: q.c,
@@ -6436,7 +6353,7 @@ async function addOrFocusMoverSymbol(symbol) {
       changePct: q.dp || 0,
       range: q.h && q.l ? ((q.h - q.l) / q.c) * 100 : 0,
       high: q.h, low: q.l,
-      atr: null, vol: null,
+      atr, vol, t: q.t,
       targets,
       bias,
       _adhoc: true,
@@ -6552,8 +6469,40 @@ const techCache = new Map();
 
 // (MA / RSI / entry signals: see engine.js)
 
-function renderTechDashboard(symbol, quote, ma200info, rsiInfo, entry, dataSource = 'full') {
+const signedPct = (n, d = 1) => `${n >= 0 ? '+' : ''}${n.toFixed(d)}%`;
+
+function smallCells(cells) {
+  return cells.map(([label, value, sub, tone]) => `
+    <div class="tech-cell">
+      <div class="tech-label">${label}</div>
+      <div class="tech-primary" ${tone ? `style="color:var(--${tone})"` : ''}>${value}</div>
+      <div class="tech-sub">${sub}</div>
+    </div>`).join('');
+}
+const toneOf = (n) => (n > 0 ? 'bull' : n < 0 ? 'bear' : '');
+
+// Indicators computed from real daily prices. Shows N/A rather than a guess when history is missing.
+function renderTechDashboard(tech, quote) {
   document.getElementById('tech-dash-container').style.display = 'block';
+  document.getElementById('options-read').style.display = 'none';
+  const ma200info = tech && tech.ma200info, rsiInfo = tech && tech.rsiInfo, entry = tech && tech.entry;
+  const dataSource = tech ? 'partial' : 'intraday';
+
+  const more = document.getElementById('tech-more');
+  more.style.display = tech ? '' : 'none';
+  if (tech) {
+    const m = tech.macd, b = tech.bollinger, r = tech.range52, v = tech.relVolume, hv = tech.volRank;
+    more.innerHTML = smallCells([
+      ['Trend', tech.trend.label, `${tech.trend.score > 0 ? '+' : ''}${tech.trend.score} on a −100 to +100 scale`, Math.abs(tech.trend.score) >= 20 ? toneOf(tech.trend.score) : ''],
+      ['50-day average', `$${tech.ma50info.ma50.toFixed(2)}`, `Price is ${signedPct(tech.ma50info.distance)} from it`],
+      ['MACD', m ? m.hist.toFixed(2) : 'N/A', m ? (m.hist >= 0 ? 'Above its signal line' : 'Below its signal line') : '', m ? toneOf(m.hist) : ''],
+      ['Bollinger position', b ? `${b.pct.toFixed(0)}%` : 'N/A', b ? `Bands $${b.lower.toFixed(2)} to $${b.upper.toFixed(2)}` : ''],
+      ['52-week range', r ? `${r.pct.toFixed(0)}%` : 'N/A', r ? `$${r.low.toFixed(2)} to $${r.high.toFixed(2)}` : 'Needs a year of history'],
+      ['Relative volume', v ? `${v.ratio.toFixed(2)}×` : 'N/A', v ? `${v.date} vs prior 20 days` : ''],
+      ['ATR (14)', `$${tech.atr.toFixed(2)}`, 'Average daily range'],
+      ['Realized volatility', `${(tech.vol * 100).toFixed(1)}%`, hv ? `Rank ${Math.round(hv.rank)} of 100 this year` : 'Last 20 days, annualized'],
+    ]);
+  }
 
   // === 200-MA cell ===
   const maCell = document.getElementById('tc-ma');
@@ -6611,6 +6560,16 @@ function renderTechDashboard(symbol, quote, ma200info, rsiInfo, entry, dataSourc
 
   // === Entry signal cell ===
   const action = document.getElementById('tc-entry-action');
+  if (!entry) {
+    action.className = 'entry-action wait';
+    action.textContent = 'N/A';
+    document.getElementById('tc-entry-sub').textContent = 'Needs price history';
+    document.getElementById('tc-rsi-val').textContent = 'N/A';
+    document.getElementById('tc-rsi-sub').textContent = 'Needs price history';
+    document.getElementById('tc-rsi-status').className = 'status-pill unavailable';
+    document.getElementById('tc-rsi-status').textContent = 'No History';
+    return;
+  }
   action.className = `entry-action ${entry.actionClass}`;
   action.textContent = entry.action;
   let entrySubHtml = '';
@@ -6623,7 +6582,7 @@ function renderTechDashboard(symbol, quote, ma200info, rsiInfo, entry, dataSourc
   document.getElementById('tc-entry-sub').innerHTML = entrySubHtml;
 
   // === RSI cell ===
-  if (rsiInfo) {
+  {
     document.getElementById('tc-rsi-val').textContent = rsiInfo.rsi.toFixed(1);
     const rsiPill = document.getElementById('tc-rsi-status');
     if (rsiInfo.status === 'oversold') {
@@ -6643,11 +6602,6 @@ function renderTechDashboard(symbol, quote, ma200info, rsiInfo, entry, dataSourc
     else if (rsiInfo.rsi <= 70) scale = 'Strong / range top';
     else scale = 'Deep overbought — historically a fade zone';
     document.getElementById('tc-rsi-sub').textContent = scale;
-  } else {
-    document.getElementById('tc-rsi-val').textContent = '—';
-    document.getElementById('tc-rsi-sub').textContent = 'Insufficient history (using intraday proxy)';
-    document.getElementById('tc-rsi-status').className = 'status-pill unavailable';
-    document.getElementById('tc-rsi-status').textContent = 'Limited';
   }
 }
 
@@ -6655,146 +6609,112 @@ function renderTechDashboard(symbol, quote, ma200info, rsiInfo, entry, dataSourc
 // OPTION CHAIN
 // ====================================================================
 const chainState = {
-  data: null,             // raw response
-  expirations: [],        // [{date, dte, calls, puts}]
-  selectedExp: 0,
+  symbol: null, quote: null, tech: null,
+  expirations: [],        // ['YYYY-MM-DD']
+  expiration: null,
+  chain: null,            // see options-data.js
   type: 'calls',          // 'calls' | 'puts'
-  symbol: null,
-  spot: null,
 };
 
-async function loadOptionChain(symbol, spotPrice) {
+const OPTIONS_KEY = 'voldesk.options';
+const optionsCfg = { provider: 'marketdata', token: '' };
+try { Object.assign(optionsCfg, JSON.parse(localStorage.getItem(OPTIONS_KEY) || '{}')); } catch { /* storage disabled */ }
+
+const CONNECT_OPTIONS_HTML = `
+  <div class="empty-state">
+    <div class="empty-state-mark">⚿</div>
+    <div class="empty-state-text">Connect option prices to see strategies for this ticker.<br />Strategies use real bid and ask quotes only. AAPL works without a key.</div>
+    <button class="btn-primary" style="margin-top:16px" onclick="openModal()">Connect option prices</button>
+  </div>`;
+
+function showStrategyMessage(html, tag) {
+  document.getElementById('strategy-output').innerHTML = html;
+  document.getElementById('strat-update').textContent = tag;
+  document.getElementById('strat-count').textContent = '—';
+}
+
+const quoteTime = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
+
+// Loads real quotes for one expiration, then draws the strategies and the chain from them.
+async function loadOptions(symbol, quote, tech, expiration = null) {
   const section = document.getElementById('chain-section');
   const update = document.getElementById('chain-update');
+  if (!canGetOptions(optionsCfg, symbol)) {
+    section.style.display = 'none';
+    showStrategyMessage(CONNECT_OPTIONS_HTML, 'Not connected');
+    return;
+  }
   section.style.display = 'block';
-  update.innerHTML = '<span class="loading"></span> Loading option chain…';
-  document.getElementById('chain-table-wrap').innerHTML = '';
-  document.getElementById('chain-exp-tabs').innerHTML = '';
-  document.getElementById('chain-unusual-banner').style.display = 'none';
   document.getElementById('chain-title').textContent = `${symbol} Option Chain`;
+  document.getElementById('strat-update').innerHTML = update.innerHTML = '<span class="loading"></span> Loading real option quotes…';
 
   try {
-    const data = await getOptionChain(symbol);
-    if (!data || !data.data || data.data.length === 0) {
-      throw new Error('No option chain available for this symbol');
-    }
-
-    // Show the controls now that we have data
-    document.getElementById('chain-type-toggle').style.display = '';
-    document.querySelector('.chain-head').style.display = '';
-
-    // Normalize the structure. Finnhub returns { data: [{expirationDate, options: {CALL: [...], PUT: [...]}}, ...] }
-    const expirations = [];
-    const now = Date.now();
-    for (const exp of data.data) {
-      const expDate = new Date(exp.expirationDate);
-      const dte = Math.round((expDate.getTime() - now) / (1000 * 60 * 60 * 24));
-      const calls = (exp.options && exp.options.CALL) ? exp.options.CALL : [];
-      const puts = (exp.options && exp.options.PUT) ? exp.options.PUT : [];
-      expirations.push({
-        date: exp.expirationDate,
-        dateObj: expDate,
-        dte,
-        calls,
-        puts,
-      });
-    }
-    expirations.sort((a, b) => a.dateObj - b.dateObj);
-
-    chainState.data = data;
-    chainState.expirations = expirations;
-    chainState.symbol = symbol;
-    chainState.spot = spotPrice;
-
-    // Find the expiration closest to 30-45 DTE for default selection
-    let defaultIdx = 0;
-    let bestDist = Infinity;
-    expirations.forEach((e, i) => {
-      if (e.dte < 2) return; // skip super-near-term
-      const dist = Math.abs(e.dte - 35);
-      if (dist < bestDist) { bestDist = dist; defaultIdx = i; }
-    });
-    chainState.selectedExp = defaultIdx;
-    chainState.type = 'calls';
+    const expirations = expiration ? chainState.expirations : await getOptionExpirations(optionsCfg, symbol);
+    const chosen = expiration || pickListedExpiration(expirations);
+    const chain = chosen && await getOptionChainFor(optionsCfg, symbol, chosen, quote.c, tech && tech.vol);
+    if (state.currentSymbol !== symbol) return; // the user moved on to another ticker
+    if (!chain) throw new Error(`No options are quoted for ${symbol}.`);
+    Object.assign(chainState, { symbol, quote, tech, expirations, expiration: chosen, chain });
 
     renderChainExpTabs();
     renderChainTable();
+    renderOptionsRead(readChain(chain, tech && tech.vol));
 
-    // Calculate unusual activity across all expirations
-    let unusualCount = 0;
-    for (const exp of expirations) {
-      for (const c of [...exp.calls, ...exp.puts]) {
-        const vol = c.volume || 0;
-        const oi = c.openInterest || 0;
-        if (oi > 50 && vol >= oi * 3) unusualCount++;
-      }
-    }
-    if (unusualCount > 0) {
-      document.getElementById('chain-unusual-count').textContent = unusualCount;
-      document.getElementById('chain-unusual-banner').style.display = 'flex';
-    }
-
-    update.textContent = `${expirations.length} expirations · ${new Date().toLocaleTimeString()}`;
-  } catch (e) {
-    // Special handling for FORBIDDEN — this is a Finnhub paid-tier endpoint
-    if (e.message === 'FORBIDDEN') {
-      update.textContent = 'Premium endpoint';
-      // Hide calls/puts toggle since it has nothing to toggle
-      document.getElementById('chain-type-toggle').style.display = 'none';
-      document.getElementById('chain-table-wrap').innerHTML = `
-        <div style="padding: 32px 24px; text-align: left; max-width: 720px; margin: 0 auto;">
-          <div style="font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px; color: var(--ink); margin-bottom: 12px;">
-            Option Chain requires a Finnhub paid plan
-          </div>
-          <div style="font-size: 12px; color: var(--ink-dim); line-height: 1.7; margin-bottom: 18px;">
-            Finnhub's <code style="background:var(--bg);padding:2px 6px;border:1px solid var(--line-bright);font-family:'JetBrains Mono',monospace">/stock/option-chain</code> endpoint — the source for full strike-by-strike data with Delta and the other Greeks — is restricted to paid tiers (currently $59.99/month for US options). The free tier blocks it with a 403 Forbidden response.
-            <br><br>
-            <strong style="color: var(--ink);">Free alternatives that work:</strong> the <strong>Strategy cards</strong> and <strong>Option of the Day</strong> sections above use real-time quotes plus calculated strikes around the current price, with expirations chosen from actual weekly/monthly Friday cycles. Premium estimates use realized volatility as an IV proxy.
-            <br><br>
-            <strong style="color: var(--ink);">If you want full chain data with real Delta values:</strong> upgrade Finnhub to a paid plan, or switch to a provider like <a href="https://documentation.tradier.com" target="_blank" rel="noopener" style="color:var(--accent)">Tradier</a> (free sandbox tier includes options), <a href="https://polygon.io" target="_blank" rel="noopener" style="color:var(--accent)">Polygon.io</a>, or <a href="https://tradestation-api-docs.readthedocs.io/" target="_blank" rel="noopener" style="color:var(--accent)">TradeStation</a>.
-          </div>
-        </div>`;
+    const strats = buildStrategies(chain, tech);
+    const asOf = `${chain.source} quotes from ${quoteTime(chain.asOf)}`;
+    if (strats.length) {
+      renderStrategies(strats, chain.spot);
+      document.getElementById('strat-update').textContent = asOf;
     } else {
-      update.textContent = 'Unavailable';
-      document.getElementById('chain-table-wrap').innerHTML = `
-        <div class="empty-state" style="border:none">
-          <div class="empty-state-mark">⌧</div>
-          <div class="empty-state-text">${e.message}</div>
-        </div>`;
+      showStrategyMessage('<div class="empty-state"><div class="empty-state-text">No strategy can be priced for this expiration. Its options have no usable bid and ask right now.</div></div>', asOf);
     }
+    update.textContent = asOf;
+
+    const unusual = [...chain.calls, ...chain.puts].filter(c => c.openInterest > 50 && c.volume >= c.openInterest * 3).length;
+    document.getElementById('chain-unusual-count').textContent = unusual;
+    document.getElementById('chain-unusual-banner').style.display = unusual ? 'flex' : 'none';
+  } catch (e) {
+    if (state.currentSymbol !== symbol) return;
+    section.style.display = 'none';
+    showStrategyMessage('<div class="empty-state"><div class="empty-state-mark">!</div><div class="empty-state-text"></div></div>', 'Unavailable');
+    document.querySelector('#strategy-output .empty-state-text').textContent = e.message;
   }
+}
+
+function renderOptionsRead(read) {
+  const el = document.getElementById('options-read');
+  el.style.display = read ? '' : 'none';
+  if (!read) return;
+  const r = read.ivRatio;
+  el.innerHTML = smallCells([
+    ['Implied volatility', `${(read.atmIV * 100).toFixed(1)}%`, 'From at-the-money option prices'],
+    ['Option prices', r ? (r > 1.25 ? 'Expensive' : r < 0.95 ? 'Cheap' : 'Normal') : 'N/A', r ? `Implied is ${r.toFixed(2)}× realized` : 'Needs price history'],
+    ['Expected move', `±$${read.expectedMove.toFixed(2)}`, `±${read.expectedMovePct.toFixed(1)}% by expiration`],
+    ['Put/call volume', read.putCallVolume != null ? read.putCallVolume.toFixed(2) : 'N/A', 'Strikes loaded, this expiration'],
+    ['Put/call open interest', read.putCallOI != null ? read.putCallOI.toFixed(2) : 'N/A', 'Strikes loaded, this expiration'],
+  ]);
 }
 
 function renderChainExpTabs() {
   const tabs = document.getElementById('chain-exp-tabs');
-  tabs.innerHTML = chainState.expirations.map((e, i) => {
-    const d = e.dateObj;
-    const month = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
-    return `<button class="chain-exp-tab ${i === chainState.selectedExp ? 'active' : ''}" data-idx="${i}">
-      ${month} ${d.getDate()}<span class="dte">${e.dte}D</span>
+  tabs.innerHTML = chainState.expirations.map(e => {
+    const label = new Date(`${e}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return `<button class="chain-exp-tab ${e === chainState.expiration ? 'active' : ''}" data-exp="${e}">
+      ${label}<span class="dte">${daysUntil(e)}D</span>
     </button>`;
   }).join('');
   tabs.querySelectorAll('.chain-exp-tab').forEach(t => {
-    t.addEventListener('click', () => {
-      chainState.selectedExp = parseInt(t.dataset.idx);
-      renderChainExpTabs();
-      renderChainTable();
-      // Scroll active tab into view
-      t.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-    });
+    t.addEventListener('click', () => loadOptions(chainState.symbol, state.currentQuote, chainState.tech, t.dataset.exp));
   });
-  // Scroll the active tab into view on first render
-  const activeTab = tabs.querySelector('.chain-exp-tab.active');
-  if (activeTab) activeTab.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const active = tabs.querySelector('.active');
+  if (active) tabs.scrollLeft = active.offsetLeft - tabs.clientWidth / 2;
 }
 
 function renderChainTable() {
   const wrap = document.getElementById('chain-table-wrap');
-  const exp = chainState.expirations[chainState.selectedExp];
-  if (!exp) { wrap.innerHTML = ''; return; }
-
-  const contracts = chainState.type === 'calls' ? exp.calls : exp.puts;
-  if (!contracts || contracts.length === 0) {
+  if (!chainState.chain) { wrap.innerHTML = ''; return; }
+  const contracts = chainState.chain[chainState.type];
+  if (!contracts.length) {
     wrap.innerHTML = `<div class="empty-state" style="border:none"><div class="empty-state-text">No ${chainState.type} for this expiration</div></div>`;
     return;
   }
@@ -6802,7 +6722,7 @@ function renderChainTable() {
   // Sort by strike ascending
   const sorted = [...contracts].sort((a, b) => (a.strike || 0) - (b.strike || 0));
 
-  const spot = chainState.spot;
+  const spot = chainState.chain.spot;
   // Find ATM strike (closest to spot)
   let atmIdx = 0;
   let atmDist = Infinity;
@@ -6821,7 +6741,7 @@ function renderChainTable() {
     const isUnusual = oi > 50 && volOIRatio >= 3;
 
     const delta = c.delta != null ? c.delta : null;
-    const iv = c.impliedVolatility != null ? c.impliedVolatility : null;
+    const iv = c.iv > 0 ? c.iv : null;
     const bid = c.bid != null ? c.bid : null;
     const ask = c.ask != null ? c.ask : null;
 
@@ -6867,7 +6787,7 @@ function renderChainTable() {
     const ivDisplay = iv != null ? `${(iv * 100).toFixed(1)}%` : '—';
     const bidAskDisplay = (bid != null && ask != null)
       ? `${bid.toFixed(2)} / ${ask.toFixed(2)}`
-      : (c.lastPrice != null ? c.lastPrice.toFixed(2) : '—');
+      : '—';
 
     let classes = [];
     if (isATM) classes.push('atm');
@@ -6910,11 +6830,6 @@ function renderChainTable() {
     </table>
   `;
 
-  // Scroll the ATM row into view
-  setTimeout(() => {
-    const atmRow = wrap.querySelector('tr.atm');
-    if (atmRow) atmRow.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, 50);
 }
 
 // Wire chain type toggle on first init (done once at DOMContentLoaded)
@@ -6929,153 +6844,8 @@ function wireChainControls() {
   });
 }
 
-// ====================================================================
-// TECH PIPELINE: Fetch and apply tech analysis to a symbol
-// ====================================================================
-async function runTechAnalysis(symbol, quote) {
-  // Reset to "loading" state visually
-  document.getElementById('tech-dash-container').style.display = 'block';
-  document.getElementById('tc-ma-price').textContent = '…';
-  document.getElementById('tc-ma-sub').innerHTML = '<span class="loading"></span> Fetching history…';
-  document.getElementById('tc-ma-status').className = 'status-pill neutral';
-  document.getElementById('tc-ma-status').textContent = 'Loading';
-  document.getElementById('tc-ma-bar').style.display = 'none';
-  document.getElementById('tc-ma-bar-labels').style.display = 'none';
-  document.getElementById('tc-entry-action').textContent = '…';
-  document.getElementById('tc-entry-sub').textContent = 'Computing signal…';
-  document.getElementById('tc-rsi-val').textContent = '…';
 
-  // Fetch historical closes from Stooq (best effort — may take several seconds through CORS proxies)
-  let closes = null;
-  try {
-    closes = await getClosesWithLive(symbol, quote, 270);
-  } catch (e) {
-    closes = null;
-  }
 
-  let ma200info = null;
-  let rsiInfo = null;
-  let ivRank = null;
-  let dataSource = 'none';
-
-  if (closes && closes.length >= 200) {
-    const ma200 = computeMA(closes, 200);
-    ma200info = classifyMA(quote.c, ma200);
-    const rsi = computeRSI(closes, 14);
-    rsiInfo = classifyRSI(rsi);
-    dataSource = 'full';
-  } else if (closes && closes.length >= 50) {
-    // Partial history — RSI works but no reliable 200-MA
-    const rsi = computeRSI(closes, 14);
-    rsiInfo = classifyRSI(rsi);
-    dataSource = 'partial';
-  }
-
-  // IV Rank: prefer 252-day rank if we have it, else estimate from intraday range
-  if (closes && closes.length >= 252) {
-    ivRank = computeIVRank(closes);
-  }
-  if (!ivRank) {
-    // Estimate from intraday range
-    const realizedVol = closes && closes.length >= 20 ? rollingRealizedVol(closes, 20) : null;
-    ivRank = estimateIVRankFromRange(quote, realizedVol);
-  }
-
-  // Always have an RSI value — fall back to intraday proxy if no history available
-  if (!rsiInfo) {
-    const proxyRSI = intradayRSIProxy(quote);
-    rsiInfo = classifyRSI(proxyRSI);
-    if (rsiInfo) rsiInfo.label = rsiInfo.label + ' (intraday)';
-    dataSource = 'intraday';
-  }
-
-  // Entry signal ALWAYS computes — even if only intraday data is available
-  const entry = computeEntrySignal(quote, ma200info, rsiInfo);
-
-  renderTechDashboard(symbol, quote, ma200info, rsiInfo, entry, dataSource);
-
-  // Update strategy cards with the IV Rank (renderStrategies was called earlier without IV)
-  updateStrategiesWithIVRank(ivRank);
-  // Show IV context row on the quote panel
-  renderIVContextRow(ivRank, quote);
-
-  // Cache for OOTD consumption
-  techCache.set(symbol, { ma200info, rsiInfo, entry, ivRank });
-
-  return { ma200info, rsiInfo, entry, ivRank };
-}
-
-// Updates the IV Rank pill on every visible strategy card after tech data loads.
-function updateStrategiesWithIVRank(ivRank) {
-  if (!ivRank) return;
-  const cards = document.querySelectorAll('.strategy-card');
-  cards.forEach(card => {
-    const existing = card.querySelector('.iv-pill');
-    if (existing) existing.remove();
-    const biasEl = card.querySelector('.sc-bias');
-    if (!biasEl) return;
-    // Wrap bias + iv pill in a row if needed
-    let row = biasEl.closest('.sc-bias-row');
-    if (!row) {
-      row = document.createElement('div');
-      row.className = 'sc-bias-row';
-      biasEl.parentNode.insertBefore(row, biasEl);
-      row.appendChild(biasEl);
-    }
-    const pill = document.createElement('span');
-    pill.className = `iv-pill ${ivRank.status}`;
-    const labelText = ivRank.estimated ? 'IV est.' : 'IV';
-    pill.innerHTML = `${labelText} <span class="rank">${Math.round(ivRank.rank)}</span>`;
-    pill.title = ivRank.estimated
-      ? 'IV estimated from intraday range — full 1-year history unavailable'
-      : `IV Rank: current realized vol is at the ${Math.round(ivRank.rank)}th percentile of its 1-year range`;
-    row.appendChild(pill);
-  });
-}
-
-function renderIVContextRow(ivRank, quote) {
-  // Append an IV context row at the bottom of the quote-panel
-  const panel = document.querySelector('.quote-panel');
-  if (!panel) return;
-  let row = document.getElementById('iv-context-row');
-  if (row) row.remove();
-  if (!ivRank) return;
-
-  row = document.createElement('div');
-  row.className = 'iv-context-row';
-  row.id = 'iv-context-row';
-
-  const statusLabel = ivRank.status === 'high' ? 'HIGH' : ivRank.status === 'medium' ? 'MEDIUM' : 'LOW';
-  const statusColor = ivRank.status === 'high' ? 'var(--bear)' : ivRank.status === 'medium' ? 'var(--warn)' : 'var(--bull)';
-
-  let strategyHint;
-  if (ivRank.status === 'high') {
-    strategyHint = 'Premium is expensive — favor <span class="v" style="color:var(--bull)">selling</span> options (Iron Condor, Cash-Secured Put, Credit Spreads)';
-  } else if (ivRank.status === 'low') {
-    strategyHint = 'Premium is cheap — favor <span class="v" style="color:var(--bull)">buying</span> options (Long Call, Long Put, Straddle)';
-  } else {
-    strategyHint = 'IV is in the middle of its range — directional debit spreads are reasonable';
-  }
-
-  const ivPctStr = ivRank.currentIV != null ? `${(ivRank.currentIV * 100).toFixed(1)}%` : '—';
-  const rangeStr = ivRank.minIV != null && ivRank.maxIV != null
-    ? `${(ivRank.minIV * 100).toFixed(1)}% – ${(ivRank.maxIV * 100).toFixed(1)}%`
-    : 'intraday est.';
-
-  row.innerHTML = `
-    <div>
-      <strong>Implied Volatility</strong>
-      <span class="iv-pill ${ivRank.status}" style="margin-left:8px">${ivRank.estimated ? 'IV est.' : 'IV'} <span class="rank">${Math.round(ivRank.rank)}</span></span>
-      <span style="color:var(--ink-faint);margin:0 8px">·</span>
-      <span class="v">${ivPctStr}</span> realized vol
-      <span style="color:var(--ink-faint);margin:0 8px">·</span>
-      <span style="font-size:10px;color:var(--ink-faint);letter-spacing:0.15em;text-transform:uppercase">1y range:</span>
-      <span class="v" style="font-size:11px">${rangeStr}</span>
-    </div>
-    <div style="font-size:11px">${strategyHint}</div>
-  `;
-  panel.appendChild(row);
-}
 
 // ====================================================================
 // PAGE NAV
@@ -7095,9 +6865,31 @@ function switchPage(p) {
 // ====================================================================
 function openModal() {
   document.getElementById('api-key-input').value = state.apiKey;
+  document.getElementById('options-provider').value = optionsCfg.provider;
+  document.getElementById('options-token').value = optionsCfg.token;
   document.getElementById('modal-bg').classList.add('show');
   setTimeout(() => document.getElementById('api-key-input').focus(), 50);
 }
+// Checks the option data key with a real request before keeping it. Returns false if it was rejected.
+async function saveOptionsKey() {
+  const next = {
+    provider: document.getElementById('options-provider').value,
+    token: document.getElementById('options-token').value.trim(),
+  };
+  if (next.provider === optionsCfg.provider && next.token === optionsCfg.token) return true;
+  if (next.token) {
+    try {
+      if (!(await getOptionExpirations(next, 'SPY')).length) throw new Error('The provider returned no option data.');
+    } catch (e) {
+      alert(`Option prices were not connected. ${e.message}`);
+      return false;
+    }
+  }
+  Object.assign(optionsCfg, next);
+  try { localStorage.setItem(OPTIONS_KEY, JSON.stringify(next)); } catch { /* storage disabled */ }
+  return true;
+}
+
 function closeModal() {
   document.getElementById('modal-bg').classList.remove('show');
 }
@@ -7484,7 +7276,23 @@ async function downloadReport() {
       return;
     }
 
-    const notes = ['Built from the tickers in your last Movers scan. The 200-day MA, RSI, volatility rank and entry signal appear only for tickers you analyzed. Earnings dates are not included.'];
+    // Real option quotes for the strongest tickers. All of them would use up most plans.
+    const rows = [...state.moversData].sort((a, b) =>
+      opportunityScore(techCache.get(b.symbol), { dp: b.changePct }) - opportunityScore(techCache.get(a.symbol), { dp: a.changePct }));
+    const chains = new Map();
+    let optionsError = '';
+    for (const r of rows.slice(0, 10).filter(r => canGetOptions(optionsCfg, r.symbol))) {
+      btn.textContent = `${r.symbol}…`;
+      try {
+        const expiration = pickListedExpiration(await getOptionExpirations(optionsCfg, r.symbol));
+        if (expiration) chains.set(r.symbol, await getOptionChainFor(optionsCfg, r.symbol, expiration, r.price, r.vol));
+      } catch (e) { optionsError = e.message; break; }
+      await new Promise(res => setTimeout(res, OPTION_PROVIDERS[optionsCfg.provider].pauseMs));
+    }
+
+    const notes = ['Built from the tickers in your last Movers scan. Earnings dates are not included.'];
+    if (optionsError) notes.push(`Some option quotes are missing: ${optionsError}`);
+    else if (optionsCfg.token) notes.push('Option trades are shown for the 10 tickers with the strongest trends.');
     if (!Object.keys(outlookState.data).length) notes.push('To include the market outlook, open the Outlook tab and refresh it before building the report.');
 
     const html = buildReportHtml({
@@ -7496,8 +7304,7 @@ async function downloadReport() {
         symbol: r.symbol,
         name: COMPANY_NAMES[r.symbol] || r.symbol,
         quote: { c: r.price, d: r.change, dp: r.changePct, h: r.high, l: r.low },
-        atr: r.atr, vol: r.vol, bias: r.bias,
-        ...(techCache.get(r.symbol) || {}),
+        bias: r.bias, tech: techCache.get(r.symbol), chain: chains.get(r.symbol),
       })),
       watchlist: watchlistState.symbols.filter(s => watchlistState.data[s])
         .map(s => ({ symbol: s, ...watchlistState.data[s] })),
@@ -7536,6 +7343,12 @@ function persistApiKey(key) {
 async function saveKey() {
   const k = document.getElementById('api-key-input').value.trim();
   const saveBtn = document.getElementById('modal-save');
+  saveBtn.disabled = true;
+  saveBtn.textContent = 'Verifying…';
+  const optionsOk = await saveOptionsKey();
+  saveBtn.disabled = false;
+  saveBtn.textContent = 'Save';
+  if (!optionsOk) return;
   if (!k) {
     state.apiKey = '';
     persistApiKey('');
@@ -7581,7 +7394,7 @@ async function saveKey() {
     }
   } finally {
     saveBtn.disabled = false;
-    saveBtn.textContent = 'Save Key';
+    saveBtn.textContent = 'Save';
   }
 }
 function updateApiBtn() {
@@ -7753,7 +7566,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('modal-save').addEventListener('click', saveKey);
   document.getElementById('modal-clear').addEventListener('click', () => {
     document.getElementById('api-key-input').value = '';
-    persistApiKey('');
+    document.getElementById('options-token').value = '';
   });
   document.getElementById('api-key-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') saveKey();
