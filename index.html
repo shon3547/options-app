@@ -1088,34 +1088,6 @@
     border-top: 1px dashed var(--line);
   }
 
-  /* ============================================================ */
-  /* MULTI-TIMEFRAME HISTORICAL CHART (extends realtime chart) */
-  /* ============================================================ */
-  .chart-tf-toggle {
-    display: flex;
-    border: 1px solid var(--line-bright);
-    flex-wrap: wrap;
-  }
-  .chart-tf-toggle button {
-    padding: 6px 11px;
-    background: transparent;
-    border: none;
-    color: var(--ink-dim);
-    font-family: inherit;
-    font-size: 9px;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    cursor: pointer;
-    border-right: 1px solid var(--line-bright);
-    min-height: 32px;
-  }
-  .chart-tf-toggle button:last-child { border-right: none; }
-  .chart-tf-toggle button.active {
-    background: var(--accent);
-    color: #000;
-    font-weight: 700;
-  }
-
   @media (max-width: 720px) {
     .journal-entry { grid-template-columns: 1fr auto; }
     .je-detail { grid-column: 1 / -1; order: 3; }
@@ -1641,185 +1613,59 @@
     animation: none;
   }
 
-  /* CHART */
-  .chart-card {
-    background: var(--bg-card);
-    border: 1px solid var(--line);
+  /* PRICE CHART (see chart.js) */
+  .tv {
+    background: #131722;
+    border: 1px solid #2a2e39;
+    color: #d1d4dc;
     margin-bottom: 28px;
-    padding: 20px;
-  }
-  .chart-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 14px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  .chart-title {
-    font-family: 'Fraunces', serif;
-    font-weight: 700;
-    font-size: 16px;
-    letter-spacing: -0.01em;
-  }
-  .chart-meta {
-    font-size: 10px;
-    color: var(--ink-faint);
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-  }
-  .chart-meta .v {
-    color: var(--ink);
-    font-family: 'Fraunces', serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif;
     font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0;
-    margin-left: 6px;
   }
-  .chart-controls {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    font-size: 10px;
-  }
-  .chart-svg-wrap {
-    position: relative;
-    width: 100%;
-    height: 360px;
-    overflow: hidden;
-    /* Allow vertical pan to pass through even though we have hover handlers.
-       Without this, Android Chrome can hold the touch waiting to see if
-       it's a chart-interaction gesture before allowing scroll. */
-    touch-action: pan-y;
-  }
-  #price-chart {
-    width: 100%;
-    height: 100%;
-    display: block;
-    touch-action: pan-y;
-    cursor: crosshair;
-  }
-  .chart-overlay-controls {
-    display: flex;
-    gap: 6px;
-    padding: 8px 0;
-    border-top: 1px solid var(--line);
-    margin-top: 8px;
-    flex-wrap: wrap;
-  }
-  .overlay-btn {
-    padding: 4px 10px;
+  .tv button {
     background: transparent;
-    border: 1px solid var(--line-bright);
-    color: var(--ink-faint);
-    font-family: inherit;
-    font-size: 9px;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
+    border: 0;
+    border-radius: 4px;
+    color: #b2b5be;
+    font: inherit;
+    padding: 6px 8px;
+    min-height: 32px;
     cursor: pointer;
-    min-height: 28px;
-    transition: all 0.15s;
+    white-space: nowrap;
   }
-  .overlay-btn:hover { color: var(--ink); border-color: var(--ink-dim); }
-  .overlay-btn.active {
-    background: var(--bg-elev);
-    color: var(--accent);
-    border-color: var(--accent);
-  }
-  .chart-legend {
-    display: flex;
-    gap: 20px;
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px dashed var(--line-bright);
-    font-size: 10px;
-    color: var(--ink-dim);
-    letter-spacing: 0.1em;
-    flex-wrap: wrap;
-  }
-  .chart-legend .item { display: flex; align-items: center; gap: 6px; }
-  .chart-legend .swatch { width: 14px; height: 2px; }
-  .chart-legend .swatch.line { background: var(--accent); }
-  .chart-legend .swatch.prev { background: var(--ink-faint); border-top: 1px dashed var(--ink-faint); height: 0; border-width: 1px 0 0 0; border-style: dashed; }
-  .chart-legend .swatch.candle { background: var(--bull); width: 8px; height: 12px; }
-  /* Floating crosshair tooltip — TradingView-style OHLC + Volume display */
-  .chart-crosshair-tooltip {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    background: var(--bg-elev);
-    border: 1px solid var(--line-bright);
-    padding: 8px 12px;
-    font-size: 10px;
-    pointer-events: none;
-    z-index: 10;
-    font-family: 'JetBrains Mono', monospace;
-    letter-spacing: 0.05em;
-    line-height: 1.5;
-    display: none;
-    backdrop-filter: blur(4px);
-    background: rgba(20, 20, 20, 0.92);
-  }
-  .chart-crosshair-tooltip.show { display: block; }
-  .chart-crosshair-tooltip .ct-date {
-    color: var(--ink-faint);
-    font-size: 9px;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    margin-bottom: 4px;
-    font-family: 'JetBrains Mono', monospace;
-  }
-  .chart-crosshair-tooltip .ct-row {
-    display: flex;
-    gap: 6px;
-    align-items: baseline;
-  }
-  .chart-crosshair-tooltip .ct-row .lab {
-    color: var(--ink-faint);
-    font-size: 9px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    min-width: 22px;
-  }
-  .chart-crosshair-tooltip .ct-row .v {
-    color: var(--ink);
-    font-weight: 600;
-    font-family: 'Fraunces', serif;
-    font-size: 12px;
-  }
-  .chart-crosshair-tooltip .ct-row .v.up { color: var(--bull); }
-  .chart-crosshair-tooltip .ct-row .v.down { color: var(--bear); }
-  .chart-empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    color: var(--ink-faint);
-    font-size: 11px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-  }
-  .chart-toggle {
-    display: flex;
-    border: 1px solid var(--line-bright);
-  }
-  .chart-toggle button {
-    padding: 4px 10px;
-    background: transparent;
-    border: none;
-    color: var(--ink-dim);
-    font-family: inherit;
-    font-size: 9px;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    cursor: pointer;
-    border-right: 1px solid var(--line-bright);
-  }
-  .chart-toggle button:last-child { border-right: none; }
-  .chart-toggle button.active {
-    background: var(--accent);
-    color: #000;
-    font-weight: 600;
+  .tv button:hover { background: #2a2e39; color: #fff; }
+  .tv button:focus-visible { outline: 2px solid #2962ff; outline-offset: -2px; }
+  .tv button.active { color: #5b8bff; background: rgba(41, 98, 255, 0.14); }
+  .tv button.blocked { opacity: 0.45; }
+  .tv-bar { display: flex; align-items: center; gap: 2px; padding: 4px 6px; overflow-x: auto; scrollbar-width: none; }
+  .tv-bar::-webkit-scrollbar { display: none; }
+  .tv-top { border-bottom: 1px solid #2a2e39; }
+  .tv-bottom { border-top: 1px solid #2a2e39; }
+  .tv-group { display: flex; gap: 2px; flex-shrink: 0; }
+  .tv-sep { width: 1px; height: 20px; background: #2a2e39; margin: 0 6px; flex-shrink: 0; }
+  .tv-grow { flex: 1; }
+  .tv-body { display: flex; height: 560px; }
+  .tv-tools { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-right: 1px solid #2a2e39; }
+  .tv-tools button { width: 36px; height: 36px; padding: 8px; }
+  .tv-bar svg, .tv-tools svg { width: 20px; height: 20px; display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+  .tv-stage { position: relative; flex: 1; min-width: 0; }
+  .tv-canvas { position: absolute; inset: 0; }
+  .tv-legend { position: absolute; top: 8px; left: 10px; right: 70px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.6; color: #b2b5be; font-variant-numeric: tabular-nums; }
+  .tv-pane-labels div { position: absolute; left: 10px; z-index: 3; pointer-events: none; font-size: 12px; color: #b2b5be; font-variant-numeric: tabular-nums; }
+  .tv-legend b, .tv-pane-labels b { font-weight: 400; margin-left: 3px; }
+  .tv-line { display: flex; flex-wrap: wrap; column-gap: 8px; align-items: baseline; }
+  .tv-name { font-size: 15px; color: #fff; }
+  .tv-ohlc { display: contents; }
+  .tv-msg { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #868993; }
+  .tv-source { font-size: 12px; color: #868993; padding: 0 6px; white-space: nowrap; }
+  .tv.full { position: fixed; inset: 0; z-index: 900; margin: 0; border: 0; display: flex; flex-direction: column; }
+  .tv.full .tv-body { flex: 1; height: auto; min-height: 0; }
+  body.chart-full { overflow: hidden; }
+  @media (max-width: 720px) {
+    .tv-body { height: 460px; }
+    .tv-tools { padding: 6px 2px; }
+    .tv-legend { font-size: 11px; right: 60px; }
+    .tv button { min-height: 40px; }
   }
 
   /* OPTION OF THE DAY */
@@ -3308,9 +3154,6 @@
     .filter-pills { flex-wrap: wrap; }
     .pill { flex: 1; padding: 11px 8px; min-height: 40px; min-width: 70px; }
 
-    .chart-svg-wrap { height: 300px; }
-    .overlay-btn { font-size: 8px; padding: 4px 6px; }
-    .chart-card { padding: 14px; }
 
     .modal { padding: 22px; margin: 12px; }
     .modal input { padding: 14px; font-size: 16px; }   /* 16px prevents iOS zoom-in */
@@ -3416,45 +3259,44 @@
 
       <div id="earnings-container"></div>
 
-      <div id="chart-container" style="display:none">
-        <div class="chart-card">
-          <div class="chart-head">
-            <div>
-              <div class="chart-title" id="chart-title">Price Action</div>
-              <div class="chart-meta" id="chart-stats"></div>
+      <div id="chart-container" class="tv" style="display:none">
+        <div class="tv-bar tv-top">
+          <div class="tv-group tv-intervals" role="group" aria-label="Candle size"></div>
+          <span class="tv-sep"></span>
+          <div class="tv-group" role="group" aria-label="Chart style">
+            <button data-type="hollow">Hollow</button>
+            <button data-type="candles">Candles</button>
+            <button data-type="line">Line</button>
+          </div>
+          <span class="tv-sep"></span>
+          <div class="tv-group tv-study-list" role="group" aria-label="Indicators"></div>
+          <span class="tv-grow"></span>
+          <button data-act="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+        </div>
+        <div class="tv-body">
+          <div class="tv-tools" role="group" aria-label="Drawing tools">
+            <button data-tool="cursor" aria-label="Crosshair" title="Crosshair"><svg viewBox="0 0 20 20"><path d="M10 2v6M10 12v6M2 10h6M12 10h6"/></svg></button>
+            <button data-tool="trend" aria-label="Trend line" title="Trend line: click two points"><svg viewBox="0 0 20 20"><path d="M5.4 14.6l9.2-9.2"/><circle cx="4" cy="16" r="2"/><circle cx="16" cy="4" r="2"/></svg></button>
+            <button data-tool="level" aria-label="Price level" title="Price level: click once"><svg viewBox="0 0 20 20"><path d="M2 10h6M12 10h6"/><circle cx="10" cy="10" r="2"/></svg></button>
+            <button data-act="undo" aria-label="Remove last drawing" title="Remove last drawing"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3 8h9a5 5 0 010 9H9"/></svg></button>
+          </div>
+          <div class="tv-stage">
+            <div class="tv-canvas"></div>
+            <div class="tv-legend">
+              <div class="tv-line"><span class="tv-name"></span><span class="tv-ohlc"></span></div>
+              <div class="tv-studies"></div>
             </div>
-            <div class="chart-controls">
-              <div class="chart-tf-toggle" id="chart-tf-toggle">
-                <button data-tf="live" class="active">Live</button>
-                <button data-tf="5D">5D</button>
-                <button data-tf="1M">1M</button>
-                <button data-tf="3M">3M</button>
-                <button data-tf="6M">6M</button>
-                <button data-tf="1Y">1Y</button>
-              </div>
-              <div class="chart-toggle" id="chart-mode-toggle">
-                <button class="active" data-mode="line">Line</button>
-                <button data-mode="candles">Candles</button>
-              </div>
-            </div>
+            <div class="tv-pane-labels"></div>
+            <div class="tv-msg" role="status"></div>
           </div>
-          <div class="chart-overlay-controls">
-            <button class="overlay-btn" data-overlay="ma50">+ MA 50</button>
-            <button class="overlay-btn" data-overlay="ma200">+ MA 200</button>
-            <button class="overlay-btn active" data-overlay="volume">+ Volume</button>
-          </div>
-          <div class="chart-svg-wrap" id="chart-svg-wrap">
-            <svg id="price-chart" viewBox="0 0 800 360" preserveAspectRatio="none"></svg>
-            <div class="chart-crosshair-tooltip" id="chart-crosshair-tooltip"></div>
-          </div>
-          <div class="chart-legend">
-            <div class="item"><span class="swatch line"></span> Price</div>
-            <div class="item"><span class="swatch prev" style="border-top:1px dashed var(--ink-faint); width:14px"></span> Prev Close</div>
-            <div class="item" id="legend-ma50" style="display:none"><span class="swatch" style="background:#5b9bd5"></span> MA 50</div>
-            <div class="item" id="legend-ma200" style="display:none"><span class="swatch" style="background:#e8a040"></span> MA 200</div>
-            <div class="item" id="legend-candle" style="display:none"><span class="swatch candle"></span> Candles</div>
-            <div class="item" style="margin-left:auto" id="chart-points-info"></div>
-          </div>
+        </div>
+        <div class="tv-bar tv-bottom">
+          <div class="tv-group tv-ranges" role="group" aria-label="Date range"></div>
+          <span class="tv-sep"></span>
+          <button data-act="ext" title="Show pre-market and after-hours">Extended hours</button>
+          <button data-act="reset">Reset view</button>
+          <span class="tv-grow"></span>
+          <span class="tv-source"></span>
         </div>
       </div>
 
@@ -3817,6 +3659,8 @@
 <script src="options-data.js"></script>
 <script src="strategies.js"></script>
 <script src="report.js"></script>
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script src="chart.js"></script>
 <script>
 // ====================================================================
 // STATE
@@ -3840,16 +3684,6 @@ const state = {
   livePaused: false,
   // Movers polling
   moversPollTimer: null,
-  // Chart
-  chartTicks: [],         // [{t, p}, ...] — every poll appends one (live mode)
-  chartMode: 'line',      // 'line' or 'candles'
-  chartCandleSec: 60,     // 1-min candles in live mode
-  chartTimeframe: 'live', // 'live' | '5D' | '1M' | '3M' | '6M' | '1Y'
-  chartBars: [],          // [{t, o, h, l, c, v, dateStr}, ...] when timeframe is historical
-  chartShowMA50: false,
-  chartShowMA200: false,
-  chartShowVolume: true,
-  chartCrosshair: null,   // { x, y, bar } when hovering
 };
 
 // (ticker universes and names: see engine.js)
@@ -5156,7 +4990,7 @@ async function runAnalysis(symbol) {
       <div class="empty-state-text">Loading ${symbol}…</div>
     </div>`;
   document.getElementById('quote-container').innerHTML = '';
-  hideChart();
+  priceChart.hide();
   document.getElementById('tech-dash-container').style.display = 'none';
   document.getElementById('chain-section').style.display = 'none';
   document.getElementById('analyze-btn').disabled = true;
@@ -5179,19 +5013,7 @@ async function runAnalysis(symbol) {
     renderQuote(symbol, quote, profile);
     renderTechDashboard(tech, quote);
 
-    // Initialize chart with the current price as the first tick
-    state.chartTicks = [{ t: Date.now() / 1000, p: quote.c }];
-    state.chartTimeframe = 'live';
-    state.chartBars = [];
-    state.chartMode = 'line';
-    document.querySelectorAll('#chart-tf-toggle button').forEach(b => {
-      b.classList.toggle('active', b.dataset.tf === 'live');
-    });
-    document.querySelectorAll('#chart-mode-toggle button').forEach(b => {
-      b.classList.toggle('active', b.dataset.mode === 'line');
-    });
-    showChart(symbol);
-    renderChart();
+    priceChart.show(symbol, { quote, options: optionsCfg, daily: (sym) => getStooqHistoryFull(sym, 300) });
 
     // Start real-time polling for this symbol
     startRealtimePolling();
@@ -5211,7 +5033,7 @@ async function runAnalysis(symbol) {
     document.getElementById('news-section').style.display = 'none';
     document.getElementById('tech-dash-container').style.display = 'none';
     document.getElementById('chain-section').style.display = 'none';
-    hideChart();
+    priceChart.hide();
     stopRealtimePolling();
   } finally {
     document.getElementById('analyze-btn').disabled = false;
@@ -5312,474 +5134,6 @@ async function runScan() {
 }
 
 // ====================================================================
-// CHART (synthetic — built from real-time quote polls)
-// ====================================================================
-function aggregateCandles(ticks, intervalSec) {
-  if (!ticks.length) return [];
-  const buckets = new Map();
-  for (const t of ticks) {
-    const bucketTime = Math.floor(t.t / intervalSec) * intervalSec;
-    if (!buckets.has(bucketTime)) {
-      buckets.set(bucketTime, { t: bucketTime, o: t.p, h: t.p, l: t.p, c: t.p });
-    } else {
-      const c = buckets.get(bucketTime);
-      c.h = Math.max(c.h, t.p);
-      c.l = Math.min(c.l, t.p);
-      c.c = t.p;
-    }
-  }
-  return Array.from(buckets.values()).sort((a, b) => a.t - b.t);
-}
-
-// ============================================================
-// CHART (TradingView-style)
-// Layout: price pane on top (75% height), optional volume pane below (25%).
-// Features: candles or line, volume bars colored by direction, MA overlays,
-//           crosshair with OHLC tooltip, right-side Y axis with grid lines,
-//           multi-label X axis with proper trading-day spacing.
-// ============================================================
-function renderChart() {
-  const svg = document.getElementById('price-chart');
-
-  const isHistorical = state.chartTimeframe !== 'live';
-
-  // Pick data source. Live uses {t,p} ticks; historical uses {t,o,h,l,c,v} bars.
-  const dataset = isHistorical ? state.chartBars : state.chartTicks;
-  if (!dataset || dataset.length === 0) {
-    const msg = isHistorical
-      ? `<span class="loading"></span>&nbsp;&nbsp;Loading ${state.chartTimeframe} history…`
-      : 'Waiting for first tick…';
-    svg.innerHTML = `<foreignObject x="0" y="0" width="800" height="360"><div xmlns="http://www.w3.org/1999/xhtml" class="chart-empty">${msg}</div></foreignObject>`;
-    document.getElementById('chart-crosshair-tooltip').classList.remove('show');
-    return;
-  }
-
-  // Canvas dimensions
-  const W = 800, H = 360;
-  const padT = 14, padB = 24, padL = 8, padR = 56;
-  const showVolume = state.chartShowVolume && isHistorical;
-  const priceH = showVolume ? 220 : 300;
-  const volumeH = showVolume ? 70 : 0;
-  const priceTop = padT;
-  const priceBot = priceTop + priceH;
-  const volumeTop = priceBot + (showVolume ? 14 : 0);
-  const volumeBot = volumeTop + volumeH;
-  const innerW = W - padL - padR;
-
-  // X-axis: positional (index-based) for historical to avoid weekend gaps,
-  // time-based for live. TradingView itself uses positional spacing for daily.
-  const N = dataset.length;
-  let xFor;
-  if (isHistorical) {
-    // Use index-based positioning so days are evenly spaced (no weekend gaps)
-    xFor = (idx) => padL + (idx / Math.max(N - 1, 1)) * innerW;
-  } else {
-    const tMin = dataset[0].t;
-    const tMax = Math.max(dataset[N - 1].t, Date.now() / 1000);
-    const tRange = (tMax - tMin) || 1;
-    xFor = (idx) => {
-      const t = dataset[idx].t;
-      return padL + ((t - tMin) / tRange) * innerW;
-    };
-  }
-
-  // Y-axis range for price pane
-  let minP, maxP;
-  if (isHistorical) {
-    const lows = dataset.map(b => b.l);
-    const highs = dataset.map(b => b.h);
-    minP = Math.min(...lows);
-    maxP = Math.max(...highs);
-  } else {
-    const prices = dataset.map(t => t.p);
-    minP = Math.min(...prices);
-    maxP = Math.max(...prices);
-    const prevClose = state.currentQuote ? state.currentQuote.pc : null;
-    if (prevClose != null) {
-      minP = Math.min(minP, prevClose);
-      maxP = Math.max(maxP, prevClose);
-    }
-  }
-  const pad = (maxP - minP) * 0.08 || maxP * 0.005 || 0.5;
-  minP -= pad; maxP += pad;
-  const priceRange = maxP - minP || 1;
-  const yFor = (p) => priceTop + (1 - (p - minP) / priceRange) * priceH;
-
-  // Volume range
-  let maxV = 0;
-  if (showVolume) {
-    for (const b of dataset) if (b.v > maxV) maxV = b.v;
-  }
-  const yForVolume = (v) => volumeBot - (v / Math.max(maxV, 1)) * volumeH;
-
-  const prevClose = !isHistorical && state.currentQuote ? state.currentQuote.pc : null;
-
-  let svgInner = '';
-
-  // ===== Grid =====
-  // Horizontal grid lines on price pane
-  const gridLines = 5;
-  for (let i = 0; i <= gridLines; i++) {
-    const y = priceTop + (i / gridLines) * priceH;
-    const p = maxP - (i / gridLines) * priceRange;
-    svgInner += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1f1f1f" stroke-width="0.5" stroke-dasharray="2 4" />`;
-    // Right-side Y-axis labels
-    svgInner += `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" fill="#8a857a" font-size="9.5" font-family="JetBrains Mono">${p.toFixed(2)}</text>`;
-  }
-  // Volume pane border
-  if (showVolume) {
-    svgInner += `<line x1="${padL}" y1="${volumeTop}" x2="${W - padR}" y2="${volumeTop}" stroke="#1f1f1f" stroke-width="1" />`;
-    // Volume label
-    svgInner += `<text x="${W - padR + 4}" y="${(volumeTop + 8).toFixed(1)}" fill="#555049" font-size="8" font-family="JetBrains Mono" letter-spacing="1">VOL</text>`;
-    // Max volume label
-    if (maxV > 0) {
-      const formatVol = (v) => v >= 1e9 ? (v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : String(v);
-      svgInner += `<text x="${W - padR + 4}" y="${(volumeTop + 18).toFixed(1)}" fill="#8a857a" font-size="9" font-family="JetBrains Mono">${formatVol(maxV)}</text>`;
-    }
-  }
-
-  // ===== Prev close line (live mode only) =====
-  if (prevClose != null && !isHistorical) {
-    const y = yFor(prevClose);
-    svgInner += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#555049" stroke-width="1" stroke-dasharray="4 4" />`;
-    svgInner += `<text x="${W - padR - 4}" y="${(y - 4).toFixed(1)}" text-anchor="end" fill="#8a857a" font-size="9" font-family="JetBrains Mono" letter-spacing="1">PREV ${prevClose.toFixed(2)}</text>`;
-  }
-
-  // ===== Volume bars (historical) =====
-  if (showVolume) {
-    const barW = Math.max(1, (innerW / N) * 0.7);
-    dataset.forEach((b, i) => {
-      if (!b.v || b.v <= 0) return;
-      const x = xFor(i);
-      const y = yForVolume(b.v);
-      const h = volumeBot - y;
-      const isUp = b.c >= b.o;
-      const color = isUp ? '#00d68f' : '#ff3b5c';
-      svgInner += `<rect x="${(x - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${color}" opacity="0.5" />`;
-    });
-  }
-
-  // ===== Price: candles or line =====
-  const useCandles = (isHistorical && state.chartMode === 'candles') ||
-                     (!isHistorical && state.chartMode === 'candles');
-
-  if (isHistorical && state.chartMode === 'candles') {
-    // OHLC candles — proper TradingView style
-    const candleW = Math.max(1.5, Math.min(14, (innerW / N) * 0.7));
-    dataset.forEach((b, i) => {
-      const x = xFor(i);
-      const yO = yFor(b.o), yC = yFor(b.c), yH = yFor(b.h), yL = yFor(b.l);
-      const isUp = b.c >= b.o;
-      const color = isUp ? '#00d68f' : '#ff3b5c';
-      // Wick
-      svgInner += `<line x1="${x.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yL.toFixed(1)}" stroke="${color}" stroke-width="1" />`;
-      // Body
-      const bodyY = Math.min(yO, yC);
-      const bodyH = Math.max(1, Math.abs(yC - yO));
-      svgInner += `<rect x="${(x - candleW / 2).toFixed(1)}" y="${bodyY.toFixed(1)}" width="${candleW.toFixed(1)}" height="${bodyH.toFixed(1)}" fill="${isUp ? color : color}" stroke="${color}" stroke-width="0.5" />`;
-    });
-  } else if (!isHistorical && state.chartMode === 'candles') {
-    // Live candles aggregated from ticks (existing behavior)
-    const candles = aggregateCandles(dataset, state.chartCandleSec);
-    const candleW = Math.max(2, Math.min(14, innerW / Math.max(candles.length, 1) * 0.7));
-    const tMin = dataset[0].t;
-    const tMax = Math.max(dataset[dataset.length - 1].t, Date.now() / 1000);
-    const tRange = (tMax - tMin) || 1;
-    candles.forEach(c => {
-      const x = padL + ((c.t - tMin) / tRange) * innerW;
-      const yO = yFor(c.o), yC = yFor(c.c), yH = yFor(c.h), yL = yFor(c.l);
-      const isUp = c.c >= c.o;
-      const color = isUp ? '#00d68f' : '#ff3b5c';
-      svgInner += `<line x1="${x.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yL.toFixed(1)}" stroke="${color}" stroke-width="1" />`;
-      const bodyY = Math.min(yO, yC);
-      const bodyH = Math.max(2, Math.abs(yC - yO));
-      svgInner += `<rect x="${(x - candleW / 2).toFixed(1)}" y="${bodyY.toFixed(1)}" width="${candleW.toFixed(1)}" height="${bodyH.toFixed(1)}" fill="${color}" stroke="${color}" />`;
-    });
-  } else {
-    // Line/area chart
-    const last = isHistorical ? dataset[N - 1].c : dataset[N - 1].p;
-    const first = isHistorical ? dataset[0].c : dataset[0].p;
-    const isUp = last >= (prevClose != null ? prevClose : first);
-    const stroke = isUp ? '#00d68f' : '#ff3b5c';
-    const fillId = isUp ? 'gradUp' : 'gradDown';
-    svgInner += `<defs>
-      <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${stroke}" stop-opacity="0.22"/>
-        <stop offset="100%" stop-color="${stroke}" stop-opacity="0"/>
-      </linearGradient>
-    </defs>`;
-
-    let linePath = '';
-    dataset.forEach((d, i) => {
-      const x = xFor(i);
-      const price = isHistorical ? d.c : d.p;
-      const y = yFor(price);
-      linePath += `${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)} `;
-    });
-    // Area path closes down to bottom of price pane
-    const lastX = xFor(N - 1);
-    const firstX = xFor(0);
-    const areaPath = linePath + ` L ${lastX.toFixed(2)} ${priceBot} L ${firstX.toFixed(2)} ${priceBot} Z`;
-    svgInner += `<path d="${areaPath}" fill="url(#${fillId})" />`;
-    svgInner += `<path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />`;
-
-    // Live: last-point marker with pulsing halo
-    if (!isHistorical) {
-      const lx = xFor(N - 1);
-      const ly = yFor(last);
-      svgInner += `<circle cx="${lx.toFixed(2)}" cy="${ly.toFixed(2)}" r="3" fill="${stroke}" />`;
-      svgInner += `<circle cx="${lx.toFixed(2)}" cy="${ly.toFixed(2)}" r="6" fill="${stroke}" opacity="0.3"><animate attributeName="r" from="6" to="14" dur="1.5s" repeatCount="indefinite" /><animate attributeName="opacity" from="0.5" to="0" dur="1.5s" repeatCount="indefinite" /></circle>`;
-    }
-  }
-
-  // ===== Moving Average overlays (historical only) =====
-  if (isHistorical) {
-    const closes = dataset.map(b => b.c);
-    if (state.chartShowMA50 && closes.length >= 50) {
-      const ma50Path = buildMAPath(closes, 50, xFor, yFor);
-      svgInner += `<path d="${ma50Path}" fill="none" stroke="#5b9bd5" stroke-width="1.4" stroke-linejoin="round" />`;
-    }
-    if (state.chartShowMA200 && closes.length >= 200) {
-      const ma200Path = buildMAPath(closes, 200, xFor, yFor);
-      svgInner += `<path d="${ma200Path}" fill="none" stroke="#e8a040" stroke-width="1.4" stroke-linejoin="round" />`;
-    }
-  }
-
-  // ===== Last price tag on right edge =====
-  const lastVal = isHistorical ? dataset[N - 1].c : dataset[N - 1].p;
-  const lastY = yFor(lastVal);
-  const lastChange = isHistorical
-    ? lastVal - dataset[0].c
-    : (prevClose != null ? lastVal - prevClose : 0);
-  const lastColor = lastChange >= 0 ? '#00d68f' : '#ff3b5c';
-  svgInner += `<rect x="${W - padR}" y="${(lastY - 9).toFixed(1)}" width="${padR - 2}" height="18" fill="${lastColor}" />`;
-  svgInner += `<text x="${(W - padR / 2 - 1).toFixed(1)}" y="${(lastY + 3.5).toFixed(1)}" fill="#0a0a0a" font-size="10.5" font-family="JetBrains Mono" font-weight="700" text-anchor="middle">${lastVal.toFixed(2)}</text>`;
-
-  // ===== X-axis date/time labels =====
-  // 4-6 evenly distributed labels along the x-axis
-  const fmtAxisLabel = (idx) => {
-    const item = dataset[idx];
-    if (!item) return '';
-    if (isHistorical) {
-      const d = new Date(item.t * 1000);
-      const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      // For 1Y, prefer month-year; for shorter, month-day
-      if (state.chartTimeframe === '1Y' || state.chartTimeframe === '6M') {
-        return `${m[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
-      }
-      return `${m[d.getMonth()]} ${d.getDate()}`;
-    }
-    const d = new Date(item.t * 1000);
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  };
-  const labelCount = Math.min(6, Math.max(3, Math.floor(innerW / 100)));
-  for (let i = 0; i < labelCount; i++) {
-    const idx = Math.round((i / (labelCount - 1)) * (N - 1));
-    const x = xFor(idx);
-    const label = fmtAxisLabel(idx);
-    const anchor = i === 0 ? 'start' : (i === labelCount - 1 ? 'end' : 'middle');
-    svgInner += `<text x="${x.toFixed(1)}" y="${H - 8}" fill="#8a857a" font-size="9" font-family="JetBrains Mono" letter-spacing="1" text-anchor="${anchor}">${label}</text>`;
-  }
-
-  svg.innerHTML = svgInner;
-
-  // ===== Header stats =====
-  const headerLast = isHistorical ? dataset[N - 1].c : dataset[N - 1].p;
-  const headerFirst = isHistorical ? dataset[0].c : dataset[0].p;
-  const headerChange = headerLast - headerFirst;
-  const headerChangePct = (headerChange / headerFirst) * 100;
-  const periodLabel = isHistorical ? state.chartTimeframe : 'Session';
-  document.getElementById('chart-stats').innerHTML = `
-    ${periodLabel} <span class="v" style="color:${headerChange >= 0 ? 'var(--bull)' : 'var(--bear)'}">${headerChange >= 0 ? '+' : ''}${headerChange.toFixed(2)} (${headerChange >= 0 ? '+' : ''}${headerChangePct.toFixed(2)}%)</span>
-  `;
-  document.getElementById('chart-points-info').textContent = isHistorical
-    ? `${N} daily bars`
-    : `${N} ticks · ${state.chartMode === 'candles' ? aggregateCandles(dataset, state.chartCandleSec).length + ' candles' : 'live'}`;
-
-  // Legend toggle visibility
-  document.getElementById('legend-ma50').style.display = (isHistorical && state.chartShowMA50) ? 'flex' : 'none';
-  document.getElementById('legend-ma200').style.display = (isHistorical && state.chartShowMA200) ? 'flex' : 'none';
-  document.getElementById('legend-candle').style.display = state.chartMode === 'candles' ? 'flex' : 'none';
-}
-
-// Build an SVG path string for a moving average overlay.
-// closes is the full array of close prices; period is the MA window length.
-function buildMAPath(closes, period, xFor, yFor) {
-  let path = '';
-  let started = false;
-  for (let i = period - 1; i < closes.length; i++) {
-    let sum = 0;
-    for (let j = i - period + 1; j <= i; j++) sum += closes[j];
-    const ma = sum / period;
-    const x = xFor(i);
-    const y = yFor(ma);
-    path += `${started ? 'L' : 'M'} ${x.toFixed(2)} ${y.toFixed(2)} `;
-    started = true;
-  }
-  return path;
-}
-
-function showChart(symbol) {
-  document.getElementById('chart-container').style.display = 'block';
-  document.getElementById('chart-title').textContent = `${symbol} · Price Action`;
-}
-
-// ============================================================
-// Chart crosshair — TradingView-style hover tooltip showing OHLC + Volume
-// ============================================================
-function wireChartCrosshair() {
-  const svg = document.getElementById('price-chart');
-  const wrap = document.getElementById('chart-svg-wrap');
-  const tooltip = document.getElementById('chart-crosshair-tooltip');
-  if (!svg || !wrap || !tooltip) return;
-
-  const formatVol = (v) => v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(v);
-
-  function onMove(e) {
-    // Only on devices with hover. On touch we skip — touch should pass through to scroll.
-    if (e.pointerType === 'touch') return;
-
-    const rect = wrap.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    // Convert pixel x to SVG coord (since viewBox is 800 wide but rendered width might differ)
-    const W = 800, padL = 8, padR = 56;
-    const innerW = W - padL - padR;
-    const svgX = (x / rect.width) * W;
-    const relX = svgX - padL;
-    if (relX < 0 || relX > innerW) {
-      tooltip.classList.remove('show');
-      removeCrosshairLine();
-      return;
-    }
-
-    const isHistorical = state.chartTimeframe !== 'live';
-    const dataset = isHistorical ? state.chartBars : state.chartTicks;
-    if (!dataset || dataset.length === 0) {
-      tooltip.classList.remove('show');
-      removeCrosshairLine();
-      return;
-    }
-
-    const N = dataset.length;
-    let idx;
-    if (isHistorical) {
-      idx = Math.round((relX / innerW) * (N - 1));
-    } else {
-      // Time-based positioning
-      const tMin = dataset[0].t;
-      const tMax = Math.max(dataset[N - 1].t, Date.now() / 1000);
-      const tTarget = tMin + (relX / innerW) * (tMax - tMin);
-      let bestI = 0, bestD = Infinity;
-      for (let i = 0; i < N; i++) {
-        const d = Math.abs(dataset[i].t - tTarget);
-        if (d < bestD) { bestD = d; bestI = i; }
-      }
-      idx = bestI;
-    }
-    idx = Math.max(0, Math.min(N - 1, idx));
-    const item = dataset[idx];
-    if (!item) return;
-
-    // Draw the crosshair line at the bar's actual position
-    let xPx;
-    if (isHistorical) {
-      xPx = padL + (idx / Math.max(N - 1, 1)) * innerW;
-    } else {
-      const tMin = dataset[0].t;
-      const tMax = Math.max(dataset[N - 1].t, Date.now() / 1000);
-      xPx = padL + ((item.t - tMin) / (tMax - tMin || 1)) * innerW;
-    }
-    drawCrosshairLine(xPx);
-
-    // Build the tooltip content
-    let html;
-    if (isHistorical) {
-      const d = new Date(item.t * 1000);
-      const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      const dateStr = `${m[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
-      const change = item.c - item.o;
-      const changeClass = change >= 0 ? 'up' : 'down';
-      html = `
-        <div class="ct-date">${dateStr}</div>
-        <div class="ct-row"><span class="lab">O</span><span class="v">${item.o.toFixed(2)}</span></div>
-        <div class="ct-row"><span class="lab">H</span><span class="v">${item.h.toFixed(2)}</span></div>
-        <div class="ct-row"><span class="lab">L</span><span class="v">${item.l.toFixed(2)}</span></div>
-        <div class="ct-row"><span class="lab">C</span><span class="v ${changeClass}">${item.c.toFixed(2)}</span></div>
-        ${item.v > 0 ? `<div class="ct-row" style="margin-top:4px;padding-top:4px;border-top:1px solid var(--line)"><span class="lab">VOL</span><span class="v" style="font-size:11px">${formatVol(item.v)}</span></div>` : ''}
-      `;
-    } else {
-      const d = new Date(item.t * 1000);
-      const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      html = `
-        <div class="ct-date">${timeStr}</div>
-        <div class="ct-row"><span class="lab">Price</span><span class="v">${item.p.toFixed(2)}</span></div>
-      `;
-    }
-    tooltip.innerHTML = html;
-    tooltip.classList.add('show');
-  }
-
-  function drawCrosshairLine(xPx) {
-    const existing = svg.querySelector('#crosshair-line');
-    if (existing) existing.remove();
-    const ns = 'http://www.w3.org/2000/svg';
-    const line = document.createElementNS(ns, 'line');
-    line.setAttribute('id', 'crosshair-line');
-    line.setAttribute('x1', xPx);
-    line.setAttribute('x2', xPx);
-    line.setAttribute('y1', 0);
-    line.setAttribute('y2', 360);
-    line.setAttribute('stroke', '#8a857a');
-    line.setAttribute('stroke-width', '0.5');
-    line.setAttribute('stroke-dasharray', '3 3');
-    line.setAttribute('pointer-events', 'none');
-    svg.appendChild(line);
-  }
-
-  function removeCrosshairLine() {
-    const existing = svg.querySelector('#crosshair-line');
-    if (existing) existing.remove();
-  }
-
-  function onLeave() {
-    tooltip.classList.remove('show');
-    removeCrosshairLine();
-  }
-
-  svg.addEventListener('pointermove', onMove);
-  svg.addEventListener('pointerleave', onLeave);
-}
-
-// Load historical OHLCV bars for a given timeframe and feed into chart.
-// Timeframes: 5D (~7 calendar days for buffer), 1M (~22 trading days = ~30 cal), 3M (~95), 6M (~185), 1Y (~365)
-async function loadChartTimeframe(symbol, tf) {
-  const tfDays = { '5D': 10, '1M': 30, '3M': 95, '6M': 185, '1Y': 365 }[tf] || 30;
-  state.chartBars = []; // clear so the chart shows loading
-  renderChart();
-
-  const bars = await getStooqHistoryFull(symbol, tfDays);
-  if (!bars || bars.length === 0) {
-    state.chartBars = [];
-    renderChart();
-    return false;
-  }
-
-  // For shorter timeframes, slice to the appropriate number of trading days from the end
-  let sliced = bars;
-  const targetDays = { '5D': 5, '1M': 22, '3M': 66, '6M': 130, '1Y': 252 }[tf];
-  if (targetDays && bars.length > targetDays) {
-    sliced = bars.slice(-targetDays);
-  }
-  state.chartBars = sliced;
-  renderChart();
-  return true;
-}
-
-function hideChart() {
-  document.getElementById('chart-container').style.display = 'none';
-}
-
-// ====================================================================
 // REALTIME POLLING (page 1)
 // ====================================================================
 function setLivePill(active, label) {
@@ -5819,13 +5173,7 @@ function startRealtimePolling() {
       // Update DOM in place
       updateQuoteInPlace(newQuote, prevPrice);
 
-      // Append tick to chart
-      state.chartTicks.push({ t: Date.now() / 1000, p: newQuote.c });
-      // Cap to 720 ticks (1 hour at 5sec) to keep SVG snappy
-      if (state.chartTicks.length > 720) {
-        state.chartTicks = state.chartTicks.slice(-720);
-      }
-      renderChart();
+      priceChart.tick(newQuote);
     } catch (err) {
       // Silent failure on poll — keep trying. Show paused if it's a key error.
       if (err.message === 'BAD_KEY' || err.message === 'NO_KEY') {
@@ -7682,58 +7030,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateClock();
   setInterval(updateClock, 1000);
 
-  // Chart mode toggle (Line / Candles)
-  document.querySelectorAll('#chart-mode-toggle button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#chart-mode-toggle button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.chartMode = btn.dataset.mode;
-      renderChart();
-    });
-  });
-
-  // Chart timeframe toggle (Live / 5D / 1M / 3M / 6M / 1Y)
-  document.querySelectorAll('#chart-tf-toggle button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#chart-tf-toggle button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const tf = btn.dataset.tf;
-      state.chartTimeframe = tf;
-
-      // TradingView default: candles for daily/historical, line for live
-      if (tf === 'live') {
-        state.chartMode = 'line';
-      } else {
-        state.chartMode = 'candles';
-      }
-      document.querySelectorAll('#chart-mode-toggle button').forEach(b => {
-        b.classList.toggle('active', b.dataset.mode === state.chartMode);
-      });
-
-      if (tf === 'live') {
-        renderChart();
-      } else if (state.currentSymbol) {
-        loadChartTimeframe(state.currentSymbol, tf);
-      } else {
-        renderChart();
-      }
-    });
-  });
-
-  // Chart overlay buttons (MA50 / MA200 / Volume)
-  document.querySelectorAll('.overlay-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const overlay = btn.dataset.overlay;
-      btn.classList.toggle('active');
-      if (overlay === 'ma50') state.chartShowMA50 = btn.classList.contains('active');
-      else if (overlay === 'ma200') state.chartShowMA200 = btn.classList.contains('active');
-      else if (overlay === 'volume') state.chartShowVolume = btn.classList.contains('active');
-      renderChart();
-    });
-  });
-
-  // Chart crosshair: track mouse/touch and show OHLC tooltip
-  wireChartCrosshair();
+  priceChart.init(document.getElementById('chart-container'));
 
   // Option chain calls/puts toggle
   wireChainControls();
@@ -7823,38 +7120,6 @@ document.addEventListener('DOMContentLoaded', () => {
   renderWatchlist();
   renderJournalSummary();
   renderJournalList();
-
-  // Chart hover tooltip — use pointer events so we can filter out touch
-  // (we don't want touch on the chart to fire the tooltip OR block scroll).
-  const chartSvg = document.getElementById('price-chart');
-  const tooltip = document.getElementById('chart-tooltip');
-  chartSvg.addEventListener('pointermove', (e) => {
-    // Ignore touch — let the page scroll naturally. Only respond to mouse/pen.
-    if (e.pointerType === 'touch') return;
-    if (!state.chartTicks.length) return;
-    const rect = chartSvg.getBoundingClientRect();
-    const xRatio = (e.clientX - rect.left) / rect.width;
-    const ticks = state.chartTicks;
-    const tMin = ticks[0].t;
-    const tMax = Math.max(ticks[ticks.length - 1].t, Date.now() / 1000);
-    const targetTime = tMin + xRatio * (tMax - tMin);
-    // Find nearest tick
-    let nearest = ticks[0];
-    let bestDiff = Math.abs(ticks[0].t - targetTime);
-    for (const tk of ticks) {
-      const d = Math.abs(tk.t - targetTime);
-      if (d < bestDiff) { bestDiff = d; nearest = tk; }
-    }
-    const time = new Date(nearest.t * 1000).toLocaleTimeString();
-    tooltip.querySelector('.t-time').textContent = time;
-    tooltip.querySelector('.t-price').textContent = `$${nearest.p.toFixed(2)}`;
-    tooltip.style.left = (e.clientX - rect.left) + 'px';
-    tooltip.style.top = (e.clientY - rect.top) + 'px';
-    tooltip.classList.add('show');
-  });
-  chartSvg.addEventListener('pointerleave', () => {
-    tooltip.classList.remove('show');
-  });
 
   // Initial state — load any persisted API key from localStorage
   const storedKey = loadStoredApiKey();
