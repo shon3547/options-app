@@ -7,7 +7,7 @@
 // Also writes history/SYMBOL.json for every ticker the app lists. The workflow publishes
 // those on the "data" branch, where the app reads them for its indicators and charts.
 //
-// REPORT_TO is optional (defaults to GMAIL_USER).
+// The report goes to GMAIL_USER. REPORT_TO is optional: more addresses, comma-separated, sent as BCC.
 // FINNHUB_API_KEY is optional and adds earnings dates and headlines.
 // MARKETDATA_TOKEN (or TRADIER_SANDBOX_TOKEN) provides real option quotes. Without one the report has
 // indicators but no trades (except AAPL, which MarketData.app serves free).
@@ -180,7 +180,8 @@ async function send(data, report) {
     || { service: 'gmail', auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD } });
   await transport.sendMail({
     from: `Volatility Desk <${GMAIL_USER}>`,
-    to: REPORT_TO || GMAIL_USER,
+    to: GMAIL_USER,
+    bcc: REPORT_TO, // hidden, so recipients don't see each other's addresses
     subject, html,
     attachments: [{ filename: `volatility-desk-${etDate(data.generatedAt)}.html`, content: report, contentType: 'text/html' }],
   });
