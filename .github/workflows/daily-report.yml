@@ -2,8 +2,13 @@ name: Daily report
 
 on:
   schedule:
-    # 21:30 UTC, after the US close all year (4:30pm ET in winter, 5:30pm in summer)
-    - cron: '30 21 * * 1-5'
+    # After the US close all year. 21:23 UTC is 4:23pm ET in winter, 5:23pm in summer.
+    # GitHub can delay or skip a scheduled run, so the later times are backups:
+    # they stop early if the report already went out today (scripts/already-sent.js).
+    - cron: '23 21 * * 1-5'
+    - cron: '53 21 * * 1-5'
+    - cron: '41 22 * * 1-5'
+    - cron: '17 0 * * 2-6'
   workflow_dispatch:
     inputs:
       send:
@@ -13,6 +18,7 @@ on:
 
 permissions:
   contents: write # to publish price history on the data branch
+  actions: read # to see whether today's report already went out
 
 concurrency: daily-report
 
@@ -27,8 +33,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check whether today's report already went out
+        id: earlier
+        if: github.event_name == 'schedule'
+        run: node scripts/already-sent.js | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm ci
+        if: steps.earlier.outputs.done != 'true'
       - run: node scripts/daily-report.js ${{ (github.event_name == 'schedule' || inputs.send) && '--send' || '' }} ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        if: steps.earlier.outputs.done != 'true'
         env:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}
